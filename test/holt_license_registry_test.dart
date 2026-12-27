@@ -26,6 +26,28 @@ void main() {
     },
   );
 
+  test(
+    'Android Maven license inventory and QR privacy disclosures are bundled',
+    () async {
+      final inventory = await rootBundle.loadString(
+        'third_party/licenses/android/Maven-COMPONENTS.txt',
+      );
+      final notices = await rootBundle.loadString('THIRD_PARTY_NOTICES.md');
+      final privacy = await rootBundle.loadString('PRIVACY.md');
+      final embedded = await rootBundle.loadString(
+        'third_party/licenses/android/Maven-EMBEDDED-NOTICES.txt',
+      );
+
+      expect(inventory, contains('com.google.mlkit:barcode-scanning:17.3.0'));
+      expect(inventory, contains('ML Kit Terms of Service'));
+      expect(inventory, contains('Android Software Development Kit License'));
+      expect(embedded, contains('third_party_licenses'));
+      expect(notices, contains('Maven-EMBEDDED-NOTICES.txt'));
+      expect(privacy, contains('ML Kit'));
+      expect(privacy, contains('usage and diagnostic information'));
+    },
+  );
+
   test('pubspec is bundled so the license page can show the version', () async {
     expect(
       await rootBundle.loadString('pubspec.yaml'),

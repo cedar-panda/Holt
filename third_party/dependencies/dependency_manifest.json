@@ -1,15 +1,17 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-12-23T18:05:30Z",
+  "generated_at_utc": "2026-12-27T18:12:43Z",
   "scope": {
     "source_tree": "All packages resolved in pubspec.lock, including dev and non-Android platform transitive packages",
     "binary_release": "Android only; Maven/native snapshots must be regenerated from the final release build"
   },
   "inputs": {
-    "pubspec_yaml_sha256": "a3278576451cdf7346fb16ecfdc27cf735f873b2e11e77055e7c480e4d98e6b9",
+    "pubspec_yaml_sha256": "eb01c93781ca8f3b6928ccae369695ebe7d05f90c4992421fd0f64549b556ac4",
     "pubspec_lock_sha256": "67e35745f87fce098ebd7eaf4586793985d8e1f1a700b07839be886016c9d297",
     "package_config_sha256": "96bab64985768e754cb9eb54d8f391cc91a2adaada661ae96713e39833b526d6",
-    "android_maven_report_sha256": "bbb068f1d808601cf57b8b24f1f4166496e26139c328ebd2e8b8a0710af803ff"
+    "android_maven_report_sha256": "c96e671c05cb3bc5566fb180552d41ae56232bae2e7763ecbc8dd7182d9e13e5",
+    "android_maven_sources_sha256": "7b6d9c1cbfffe8207e5e6d645d923dfa7b8ba7256807c5b7715ac755038ed839",
+    "android_maven_components_notice_sha256": "30ac710ca4aa8ae8e87be583c5631b19c76d6ac1fbd82f2a4176a2e4bf47acba"
   },
   "flutter": {
     "frameworkVersion": "3.44.2",
@@ -27,10 +29,10 @@
   },
   "counts": {
     "dart_flutter_packages": 194,
-    "android_maven_components": 143,
+    "android_maven_components": 167,
     "native_component_groups": 6,
     "unresolved_dart_flutter_licenses": 0,
-    "unresolved_android_maven_declarations": 23,
+    "unresolved_android_maven_declarations": 0,
     "blocked_or_unresolved_native_groups": 0
   },
   "packages": [

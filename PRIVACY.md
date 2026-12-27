@@ -33,6 +33,25 @@ Local-model inference remains on the device after the required model files have
 been downloaded. Android speech recognition behavior depends on the recognition
 service installed on the device and may use that service's network processing.
 
+### Android QR scanning and local device relay
+
+The optional device relay scans a one-time QR code with the camera, using
+`mobile_scanner` and the bundled Google ML Kit barcode decoder on Android.
+Camera frames and decoded QR data are processed on the device; Google states
+that ML Kit does not transmit the input or recognition result to its servers.
+After pairing, Holt transfers the selected relay data directly between the
+participating devices over the local network.
+
+ML Kit is a Google SDK with its own terms and privacy practices. It can contact
+Google to maintain the SDK and report usage and diagnostic information, such as
+app and device details, installation identifiers, processing duration,
+configuration, event counts and errors. Google uses these data for operation,
+troubleshooting and service improvement. This traffic is distinct from the
+local relay. Holt does not include its own analytics service for QR data.
+See [Google ML Kit terms and privacy](https://developers.google.com/ml-kit/terms),
+[Android SDK data disclosure](https://developers.google.com/ml-kit/android-data-disclosure)
+and the [Google Privacy Policy](https://policies.google.com/privacy).
+
 ### Optional weather sense
 
 Weather sense is disabled by default. When enabled, Holt requests approximate

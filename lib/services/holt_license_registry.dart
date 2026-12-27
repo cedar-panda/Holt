@@ -63,6 +63,20 @@ class HoltLicenseRegistry {
       'Android Maven components (Apache-2.0)',
     ],
     'third_party/licenses/android/MIT.txt': ['Android Maven components (MIT)'],
+    'third_party/licenses/android/Maven-COMPONENTS.txt': [
+      'Android Maven component inventory',
+    ],
+    'third_party/licenses/android/Maven-EMBEDDED-NOTICES.txt': [
+      'Android Maven bundled notices',
+    ],
+    'third_party/licenses/android/libyuv-BSD-3-Clause.txt': ['libyuv'],
+    'third_party/licenses/android/protobuf-26.1-LICENSE.txt': ['protobuf'],
+    'third_party/licenses/android/Checker-Framework-2.5.3-LICENSE.txt': [
+      'Checker Framework annotations',
+    ],
+    'third_party/licenses/android/Animal-Sniffer-1.17-LICENSE.txt': [
+      'Animal Sniffer annotations',
+    ],
   };
 
   static void register() {

@@ -342,20 +342,32 @@ def generate_maven_inventory(lock_mtime)
     return payload
   end
 
+  source_file = DEPENDENCIES_DIR.join('android_maven_sources.json')
+  sources = source_file.file? ? JSON.parse(source_file.read).fetch('components') : {}
   report = MAVEN_REPORT.read
   components = maven_coordinates(report).sort_by do |entry|
     [entry['group'], entry['artifact'], entry['version']]
   end.map do |component|
-    pom = maven_pom(component)
-    declarations = license_declarations_from_pom(pom)
-    declarations = fallback_maven_license(component) if declarations.empty?
-    component.merge(
-      'coordinate' => "#{component['group']}:#{component['artifact']}:#{component['version']}",
-      'pom_url' => official_pom_url(component),
-      'local_pom' => pom ? sanitize_cache_path(pom) : nil,
-      'license_declarations' => declarations,
-      'license_status' => declarations.empty? ? 'UNRESOLVED_DECLARATION' : 'DECLARATION_FOUND'
-    ).compact
+    coordinate = [component['group'], component['artifact'], component['version']].join(':')
+    evidence = sources[coordinate]
+    if evidence
+      declarations = evidence.fetch('license_declarations')
+      component.merge(evidence).merge(
+        'coordinate' => coordinate,
+        'license_status' => declarations.empty? ? 'UNRESOLVED_DECLARATION' : 'DECLARATION_FOUND'
+      )
+    else
+      pom = maven_pom(component)
+      declarations = license_declarations_from_pom(pom)
+      declarations = fallback_maven_license(component) if declarations.empty?
+      component.merge(
+        'coordinate' => coordinate,
+        'pom_url' => official_pom_url(component),
+        'local_pom' => pom ? sanitize_cache_path(pom) : nil,
+        'license_declarations' => declarations,
+        'license_status' => declarations.empty? ? 'UNRESOLVED_DECLARATION' : 'DECLARATION_FOUND'
+      ).compact
+    end
   end
 
   payload = {
@@ -384,6 +396,9 @@ def generate_maven_inventory(lock_mtime)
   markdown << ''
   markdown << 'A `false` stale flag does not replace a final release rebuild. Native libraries are tracked separately.'
   markdown << ''
+  markdown << 'Version-pinned official POM evidence: [android_maven_sources.json](android_maven_sources.json).'
+  markdown << 'Bundled notices and license files are recorded in `android_maven.json`.'
+  markdown << ''
   groups.sort.each do |license, entries|
     markdown << "## #{license}"
     markdown << ''
@@ -391,6 +406,25 @@ def generate_maven_inventory(lock_mtime)
     markdown << ''
   end
   write_text(DEPENDENCIES_DIR.join('ANDROID_MAVEN_COMPONENTS.md'), markdown.join("\n"))
+
+  # The same inventory is available offline from the app's license page.
+  lines = ['Android Maven components', '', "Components: #{components.length}",
+           'The terms below are the declarations of the exact resolved artifacts.',
+           'Google SDK and ML Kit components retain their respective terms.',
+           'Embedded third-party notices and license texts are bundled separately.', '']
+  components.each do |entry|
+    lines << entry.fetch('coordinate')
+    entry.fetch('license_declarations').each do |declaration|
+      lines << "  #{declaration.fetch('name')}"
+      lines << "  #{declaration['url']}" if declaration['url']
+    end
+    lines << "  POM: #{entry['pom_url']}" if entry['pom_url']
+    entry.fetch('license_files', []).each do |file|
+      lines << "  License file: #{file.fetch('path')}"
+    end
+    lines << ''
+  end
+  write_text(ANDROID_LICENSES_DIR.join('Maven-COMPONENTS.txt'), lines.join("\n"))
   payload
 end
 
@@ -644,7 +678,9 @@ manifest = {
     'pubspec_yaml_sha256' => PUBSPEC.file? ? sha256(PUBSPEC) : nil,
     'pubspec_lock_sha256' => sha256(PUBSPEC_LOCK),
     'package_config_sha256' => sha256(PACKAGE_CONFIG),
-    'android_maven_report_sha256' => MAVEN_REPORT.file? ? sha256(MAVEN_REPORT) : nil
+    'android_maven_report_sha256' => MAVEN_REPORT.file? ? sha256(MAVEN_REPORT) : nil,
+    'android_maven_sources_sha256' => DEPENDENCIES_DIR.join('android_maven_sources.json').file? ? sha256(DEPENDENCIES_DIR.join('android_maven_sources.json')) : nil,
+    'android_maven_components_notice_sha256' => ANDROID_LICENSES_DIR.join('Maven-COMPONENTS.txt').file? ? sha256(ANDROID_LICENSES_DIR.join('Maven-COMPONENTS.txt')) : nil
   }.compact,
   'flutter' => flutter,
   'counts' => {

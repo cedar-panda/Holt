@@ -48,6 +48,26 @@ if MAVEN_PATH.file?
   warnings << 'Android Maven snapshot is older than pubspec.lock; rebuild release and regenerate' if maven['stale_against_pubspec_lock']
   unresolved = maven.fetch('components', []).count { |entry| entry['license_status'] == 'UNRESOLVED_DECLARATION' }
   warnings << "#{unresolved} Maven components have unresolved license declarations" if unresolved.positive?
+  notice_path = ROOT.join('third_party', 'licenses', 'android', 'Maven-COMPONENTS.txt')
+  expected_notice = manifest.dig('inputs', 'android_maven_components_notice_sha256')
+  if expected_notice && (!notice_path.file? || Digest::SHA256.file(notice_path).hexdigest != expected_notice)
+    errors << 'Android Maven component notice changed after inventory generation'
+  end
+  maven_entries = maven.fetch('components', [])
+  errors << 'Maven component count mismatch' unless maven_entries.length == manifest.dig('counts', 'android_maven_components')
+  source_path = ROOT.join('third_party', 'dependencies', 'android_maven_sources.json')
+  if source_path.file?
+    expected = manifest.dig('inputs', 'android_maven_sources_sha256')
+    errors << 'Android Maven source evidence changed after inventory generation' unless Digest::SHA256.file(source_path).hexdigest == expected
+  end
+  maven_entries.flat_map { |entry| entry.fetch('license_files', []) }.uniq { |file| file.fetch('path') }.each do |license|
+    path = ROOT.join(license.fetch('path'))
+    unless path.file?
+      errors << "missing Maven license file: #{license['path']}"
+      next
+    end
+    errors << "Maven license hash mismatch: #{license['path']}" unless Digest::SHA256.file(path).hexdigest == license.fetch('sha256')
+  end
 else
   errors << 'missing Android Maven manifest'
 end

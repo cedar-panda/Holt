@@ -26,14 +26,14 @@
 
 ### Hey, you're here! Let's meet Holt ( *｀ω´)
 
-Holt is a bring-your-own-API AI chat &amp; RP app — **all your conversations - memories - diaries - images stay on your own phone.**<br>
+Holt is a bring-your-own-API AI chat &amp; RP app — **your conversations, memories, diaries and images are stored locally on your phone.**<br>
 **|| Free || Serverless**
 
 Chat every day with a **daily companion** who remembers you, keeps a diary, and leaves little whispers above your input box.<br>
 Into AI RP? Try spinning up parallel **RP storylines**~ (your worldbook, relationships, and timeline are all maintained automatically in the background).<br>
 For AI buddies who could never meet otherwise, pull models from different providers into the same **group chat** to hang out together.
 
-<sub>Currently distributed for Android (arm64) — iOS is still in the works. Network requests are sent only to the API providers or endpoints you configure. Holt supports English, Traditional Chinese, and Simplified Chinese UI (previews below were recorded on iOS in Chinese; Android shares the same UI).<br>As I am continuously making adjustments and fixes, the open-source repository may slightly lag behind the latest APK release. Thank you very much for your understanding!</sub>
+<sub>Currently distributed for Android (arm64) — iOS is still in the works. Chat requests go to the APIs you configure; optional platform integrations are described in the privacy notes. Holt supports English, Traditional Chinese, and Simplified Chinese UI (previews below were recorded on iOS in Chinese; Android shares the same UI).<br>As I am continuously making adjustments and fixes, the open-source repository may slightly lag behind the latest APK release. Thank you very much for your understanding!</sub>
 
 ## Quick Preview
 
@@ -134,7 +134,7 @@ Release signing is read from `android/key.properties`. Release APK/AAB tasks fai
 
 ## Data and Network Behavior
 
-Chats and app settings are stored locally. Network requests are sent only to providers or endpoints configured by the user, except for explicitly requested model/file downloads and platform integrations. Public compatible endpoints must use HTTPS; plain HTTP is accepted only for localhost and private-network model servers. See [PRIVACY.md](PRIVACY.md).
+Chats and app settings are stored locally. Network requests are sent only to providers or endpoints configured by the user, except for explicitly requested model/file downloads and platform integrations, including SDK traffic described in the privacy notes. Public compatible endpoints must use HTTPS; plain HTTP is accepted only for localhost and private-network model servers. See [PRIVACY.md](PRIVACY.md).
 
 Changing the visible product name does not change the Android application ID or the backup data format. New portable exports are password-encrypted; existing JSON and `.holt.zip` exports remain importable.
 

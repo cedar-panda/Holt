@@ -32,6 +32,34 @@ native libraries are absent from the APK.
 - License: BSD 3-Clause.
 - Text: `third_party/licenses/dart/mobile_scanner-7.5.0/LICENSE`.
 
+## Android Maven dependencies and bundled notices
+
+The current Android release SDK dependency report contains 167 Maven
+components. The exact-version POM declarations and inherited parent POM
+sources are recorded in `third_party/dependencies/android_maven_sources.json`;
+the generated inventory and hashes are in `android_maven.json`. License texts
+are available in `third_party/licenses/android/` and in Holt's open-source
+license page. `Maven-COMPONENTS.txt` lists the resolved coordinates and
+`Maven-EMBEDDED-NOTICES.txt` preserves the supplied third-party notices,
+including Google SDK notice resources, with identical text consolidated.
+
+- Google ML Kit (`com.google.mlkit` and the Play Services ML Kit barcode
+  integration) — [ML Kit Terms of Service](https://developers.google.com/ml-kit/terms).
+- Other Google Play Services client components and the ODML image library —
+  [Android SDK License Agreement](https://developer.android.com/studio/terms).
+  These Google components retain their own terms; Holt's AGPL license covers
+  Holt's source files.
+- CameraX includes libyuv under BSD-3-Clause. AndroidX DataStore repackages
+  protobuf-lite under BSD-3-Clause. Relevant texts are bundled in
+  `libyuv-BSD-3-Clause.txt` and `protobuf-26.1-LICENSE.txt`.
+- Checker Framework 2.5.3 publishes MIT and GPL-2.0 with the Classpath Exception
+  terms; its upstream license explains the coverage of the annotations.
+  Animal Sniffer 1.17 declares MIT and includes its copyright in its POM.
+  Exact texts are bundled alongside the common Apache-2.0 license.
+
+ML Kit is used by the optional Android QR relay scanner. Its processing and
+SDK diagnostic traffic are described in `PRIVACY.md`.
+
 ## Native components
 
 - llama.cpp / ggml and llamadart-native: MIT
