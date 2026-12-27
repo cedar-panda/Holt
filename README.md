@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshots/splash_otter.png" width="280" alt="Holt Splash">
+  <img src="screenshots/splash_otter.png" width="185" alt="Holt Splash">
 </p>
 
 <h1 align="center">Holt</h1>
@@ -13,10 +13,13 @@
   <strong>English</strong> ·
   <a href="README.zh-TW.md">繁體中文</a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
-  <a href="https://github.com/cedar-panda/Holt/releases/latest"><strong>Download Latest Release (v3.0.0)</strong></a> ·
   <a href="PRIVACY.md">Privacy Notes</a> ·
   <a href="SECURITY.md">Security Policy</a> ·
   <a href="THIRD_PARTY_NOTICES.md">Third-Party Notices</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/cedar-panda/Holt/releases/latest"><strong>Download Latest Release (v3.0.0)</strong></a>
 </p>
 
 ---
@@ -30,7 +33,7 @@ Chat every day with a **daily companion** who remembers you, keeps a diary, and 
 Into AI RP? Try spinning up parallel **RP storylines**~ (your worldbook, relationships, and timeline are all maintained automatically in the background).<br>
 For AI buddies who could never meet otherwise, pull models from different providers into the same **group chat** to hang out together.
 
-<sub>Currently distributed for Android (arm64) — iOS is still in the works. Network requests are sent only to the API providers or endpoints you configure. Previews below were recorded on iOS; Android shares the same UI.<br>As I am continuously making adjustments and fixes, the open-source repository may slightly lag behind the latest APK release. Thank you very much for your understanding!</sub>
+<sub>Currently distributed for Android (arm64) — iOS is still in the works. Network requests are sent only to the API providers or endpoints you configure. Holt supports English, Traditional Chinese, and Simplified Chinese UI (previews below were recorded on iOS in Chinese; Android shares the same UI).<br>As I am continuously making adjustments and fixes, the open-source repository may slightly lag behind the latest APK release. Thank you very much for your understanding!</sub>
 
 ## Quick Preview
 

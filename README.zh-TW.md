@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshots/splash_otter.png" width="280" alt="Holt 開屏動畫">
+  <img src="screenshots/splash_otter.png" width="185" alt="Holt 開屏動畫">
 </p>
 
 <h1 align="center">Holt</h1>
@@ -13,10 +13,13 @@
   <a href="README.md">English</a> ·
   <strong>繁體中文</strong> ·
   <a href="README.zh-CN.md">简体中文</a> ·
-  <a href="https://github.com/cedar-panda/Holt/releases/latest"><strong>下載最新版本（v3.0.0）</strong></a> ·
   <a href="PRIVACY.md">隱私說明</a> ·
   <a href="SECURITY.md">安全政策</a> ·
   <a href="THIRD_PARTY_NOTICES.md">第三方授權聲明</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/cedar-panda/Holt/releases/latest"><strong>下載最新版本（v3.0.0）</strong></a>
 </p>
 
 ---
