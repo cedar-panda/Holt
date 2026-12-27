@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>把 AI 伙伴和长篇 RP 故事装进自己手机里，放心畅聊。</strong><br>
-  自己接 API · 不上传后端 · 尽可能帮你省钱
+  API Key 需自备 · 不上传后端 · 尽可能帮你省钱
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/cedar-panda/Holt/releases/latest"><strong>下载最新版本（v3.0.0）</strong></a>
+  <a href="https://github.com/cedar-panda/Holt/releases/latest"><strong>📥 直接下载 Android 安装包（v3.0.0 · App 下载即用，API Key 需自备）</strong></a>
 </p>
 
 ---

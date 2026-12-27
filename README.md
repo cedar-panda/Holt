@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>An AI companion &amp; long-form RP app that lives right on your phone.</strong><br>
-  Bring your own API · No backend server · Built to keep costs low
+  Bring your own API key · No backend server · Built to keep costs low
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/cedar-panda/Holt/releases/latest"><strong>Download Latest Release (v3.0.0)</strong></a>
+  <a href="https://github.com/cedar-panda/Holt/releases/latest"><strong>📥 Download Android APK (v3.0.0 · Ready to use, bring your own API key)</strong></a>
 </p>
 
 ---
