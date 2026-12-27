@@ -59,7 +59,7 @@ dependencies:
   url_launcher: ^6.3.2
   app_links: ^6.4.1
   qr: 4.0.0
-  mobile_scanner: ^7.5.0
+  mobile_scanner: ^7.5.1
   background_downloader: ^9.5.4
   speech_to_text: ^7.4.0
   # 通話中文輸入：本機 Sherpa-ONNX 流式 ASR
