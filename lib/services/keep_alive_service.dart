@@ -1,18 +1,25 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, File, FileSystemException, Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/services.dart' show MissingPluginException;
+import 'package:path_provider/path_provider.dart'
+    show getApplicationSupportDirectory;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../memory/database.dart';
+import '../models/chat_session_identity.dart';
 import '../services/api_adapter.dart';
+import '../services/api_error_localizer.dart';
+import '../services/gemini_service.dart';
 import '../services/keep_alive_foreground.dart';
 import '../services/locale_strings.dart';
 import '../services/settings_manager.dart';
 import '../services/token_estimator.dart';
+import '../services/token_tracker.dart';
 
 /// 角色心跳事件。
 class KeepAliveHeartbeat {
@@ -25,6 +32,7 @@ class KeepAliveHeartbeat {
 /// claimVisibleWindow 覆蓋前暫存的原保活窗口。
 /// 用途：偷看別的對話但沒發消息就退出時，原窗口的保活能原樣恢復。
 class _PausedWindow {
+  final ChatSessionIdentity sessionIdentity;
   final String conversationId;
   final String characterId;
   final DateTime? startTime;
@@ -36,6 +44,7 @@ class _PausedWindow {
   final String? provider;
 
   const _PausedWindow({
+    required this.sessionIdentity,
     required this.conversationId,
     required this.characterId,
     required this.startTime,
@@ -54,11 +63,16 @@ class _PausedWindow {
 /// 關窗 ping，避免把隱藏心跳變成額外燒錢請求。
 class KeepAliveService {
   static KeepAliveService? _instance;
+  static Future<void>? _backgroundTickInFlight;
   Timer? _timer;
   String? _conversationId;
   String? _characterId;
+  ChatSessionIdentity? _sessionIdentity;
   DateTime? _startTime;
   bool _active = false;
+  String? _leaseToken;
+  int _leaseGeneration = 0;
+  ApiAdapter? _activePingAdapter;
 
   List<Map<String, String>>? _cachedMessages;
   StructuredPrompt? _cachedStructuredPrompt;
@@ -98,17 +112,35 @@ class KeepAliveService {
   static const String _keyLegacyHeartbeat = 'keepalive_heartbeat';
   static const String _keyActiveConvId = 'keepalive_conv_id';
   static const String _keyActiveCharId = 'keepalive_char_id';
+  static const String _keyActiveContextMode = 'keepalive_context_mode';
+  static const String _keyActiveContinuityId = 'keepalive_continuity_id';
+  static const String _keyActiveUserPersonaId = 'keepalive_user_persona_id';
+  static const String _keyActiveWorldbookSetId = 'keepalive_worldbook_set_id';
   static const String _keyActiveConvTitle = 'keepalive_conv_title';
   static const String _keyStartTime = 'keepalive_start_time';
   static const String _keyCachedMessages = 'keepalive_cached_messages';
   static const String _keyCachedStaticPrompt = 'keepalive_cached_static_prompt';
   static const String _keyCachedProfilePrompt =
       'keepalive_cached_profile_prompt';
+  static const String _keyCachedWindowPrompt = 'keepalive_cached_window_prompt';
+  static const String _keyCachedControlPrompt =
+      'keepalive_cached_control_prompt';
+  static const String _keyCachedTurnPrompt = 'keepalive_cached_turn_prompt';
+  // Legacy keys are read once for migration, then removed on the next persist.
   static const String _keyCachedDynamicPrompt =
       'keepalive_cached_dynamic_prompt';
+  static const String _keyCachedStableDynamicPrompt =
+      'keepalive_cached_stable_dynamic_prompt';
   static const String _keyCachedModel = 'keepalive_cached_model';
   static const String _keyCachedProvider = 'keepalive_cached_provider';
   static const String _keyLastRequestAt = 'keepalive_last_request_at';
+  static const String _keyLeaseToken = 'keepalive_lease_token';
+  static const String _keyLeaseGeneration = 'keepalive_lease_generation';
+  static const String _payloadDirectoryName = 'keepalive';
+  static const String _payloadFileName = 'active_window_payload.json';
+
+  @visibleForTesting
+  static Future<Directory> Function()? payloadDirectoryProviderForTesting;
 
   KeepAliveService._();
 
@@ -127,8 +159,7 @@ class KeepAliveService {
 
   /// 啟動關窗保活。由 chat_screen.dispose 傳入最後一次完整請求上下文。
   Future<void> start({
-    required String conversationId,
-    required String characterId,
+    required ChatSessionIdentity sessionIdentity,
     List<Map<String, String>>? messages,
     StructuredPrompt? structuredPrompt,
     ApiAdapter? adapter,
@@ -141,8 +172,7 @@ class KeepAliveService {
     // 錨點必須保留在上次真正打 API 的時刻，否則第一針會虛後移，
     // 落點超過 1h TTL 時緩存已死，ping 變成全量重寫。
     await rememberActiveWindow(
-      conversationId: conversationId,
-      characterId: characterId,
+      sessionIdentity: sessionIdentity,
       messages: messages,
       structuredPrompt: structuredPrompt,
       adapter: adapter,
@@ -187,18 +217,36 @@ class KeepAliveService {
 
   /// WorkManager 後台任務入口（獨立 isolate，不共享主 isolate 內存）。
   /// 全部狀態從 SharedPreferences 重建；只在補針窗口內真的發請求。
-  static Future<void> backgroundTick() async {
+  static Future<void> backgroundTick() {
+    final active = _backgroundTickInFlight;
+    if (active != null) return active;
+    final tick = _backgroundTickOnce();
+    _backgroundTickInFlight = tick;
+    return tick.whenComplete(() {
+      if (identical(_backgroundTickInFlight, tick)) {
+        _backgroundTickInFlight = null;
+      }
+    });
+  }
+
+  static Future<void> _backgroundTickOnce() async {
+    // StructuredPrompt 的穩定 control 前綴包含 App UI 語言。背景 isolate
+    // 不會執行 main() 的 locale 啟動步驟，必須先載入，否則一次保活就可能
+    // 把繁中前綴誤組成英文並刷新 cache。
+    await L.load();
     final prefs = await SharedPreferences.getInstance();
     final convId = prefs.getString(_keyActiveConvId);
     final charId = prefs.getString(_keyActiveCharId);
     final startTime = DateTime.tryParse(prefs.getString(_keyStartTime) ?? '');
-    final lastRequestAt = DateTime.tryParse(
+    var lastRequestAt = DateTime.tryParse(
       prefs.getString(_keyLastRequestAt) ?? '',
     );
+    final leaseToken = prefs.getString(_keyLeaseToken);
     if (convId == null ||
         charId == null ||
         startTime == null ||
-        lastRequestAt == null) {
+        lastRequestAt == null ||
+        leaseToken == null) {
       return;
     }
 
@@ -207,8 +255,31 @@ class KeepAliveService {
     if (!keepAliveOn) return;
     await _loadSettings();
 
+    // WorkManager 與主 isolate 可能同時醒來。真正重建請求前再讀一次，
+    // 並以 reload 後的錨點重新計算窗口；否則獨立 isolate 可能拿著舊的
+    // lastRequestAt 通過檢查，與另一條保活腿重複發送。
+    await prefs.reload();
+    final sessionIdentity = await _validatedPersistedIdentity(
+      prefs,
+      expectedConversationId: convId,
+    );
+    if (sessionIdentity == null ||
+        !_leaseMatches(
+          prefs,
+          sessionIdentity: sessionIdentity,
+          leaseToken: leaseToken,
+        )) {
+      await prefs.remove(_keyLeaseToken);
+      return;
+    }
+    final refreshedStartTime = DateTime.tryParse(
+      prefs.getString(_keyStartTime) ?? '',
+    );
+    lastRequestAt = DateTime.tryParse(prefs.getString(_keyLastRequestAt) ?? '');
+    if (refreshedStartTime == null || lastRequestAt == null) return;
+
     final now = DateTime.now();
-    if (now.difference(startTime) >= _maxDuration) {
+    if (now.difference(refreshedStartTime) >= _maxDuration) {
       // 窗口結束，順手把週期任務摘掉，別空轉到天荒地老
       await instance._cancelBackgroundTask();
       return;
@@ -222,19 +293,13 @@ class KeepAliveService {
     final svc = instance;
     svc._conversationId = convId;
     svc._characterId = charId;
-    svc._startTime = startTime;
+    svc._sessionIdentity = sessionIdentity;
+    svc._startTime = refreshedStartTime;
     svc._lastRequestAt = lastRequestAt;
-    svc._cachedMessages = _decodeMessages(prefs.getString(_keyCachedMessages));
-    final staticPrompt = prefs.getString(_keyCachedStaticPrompt);
-    final profilePrompt = prefs.getString(_keyCachedProfilePrompt);
-    final dynamicPrompt = prefs.getString(_keyCachedDynamicPrompt);
-    if (staticPrompt != null || dynamicPrompt != null) {
-      svc._cachedStructuredPrompt = StructuredPrompt(
-        staticPart: staticPrompt ?? '',
-        profilePart: profilePrompt,
-        dynamicPart: dynamicPrompt ?? '',
-      );
-    }
+    svc._leaseToken = leaseToken;
+    svc._leaseGeneration = prefs.getInt(_keyLeaseGeneration) ?? 0;
+    final payload = await _readOrMigratePayload(prefs, sessionIdentity);
+    svc._restorePayload(payload, sessionIdentity);
     svc._cachedModel = prefs.getString(_keyCachedModel);
     svc._cachedProvider = prefs.getString(_keyCachedProvider);
     svc._active = true;
@@ -245,8 +310,7 @@ class KeepAliveService {
   /// 記住最後真正發過消息的窗口。這是首頁「正在聊」入口的來源；
   /// 即使沒有 1 小時 TTL 保活，也要持久化。
   Future<void> rememberActiveWindow({
-    required String conversationId,
-    required String characterId,
+    required ChatSessionIdentity sessionIdentity,
     List<Map<String, String>>? messages,
     StructuredPrompt? structuredPrompt,
     ApiAdapter? adapter,
@@ -256,6 +320,9 @@ class KeepAliveService {
   }) async {
     // 有真消息落地 = 保活歸屬換人，claim 暫存的舊窗口作廢
     _pausedWindow = null;
+
+    final conversationId = sessionIdentity.conversationId;
+    final characterId = sessionIdentity.characterId;
 
     final sameConv = _conversationId == conversationId;
     if (refreshAnchor ||
@@ -270,12 +337,20 @@ class KeepAliveService {
     }
     _conversationId = conversationId;
     _characterId = characterId;
+    _sessionIdentity = sessionIdentity;
     _cachedMessages = _copyMessages(messages);
-    _cachedStructuredPrompt = structuredPrompt;
+    // 窗口開到一半換了 user 角色時，這輪 prompt 的身分會跟窗口登記的不同。
+    // 這種 prompt 不能拿來保活，但窗口照樣要記住；留著它會讓下面的檢查拋錯。
+    _cachedStructuredPrompt =
+        structuredPrompt?.sessionIdentity?.cacheNamespace ==
+            sessionIdentity.cacheNamespace
+        ? structuredPrompt
+        : null;
     _cachedAdapter = adapter;
     _cachedModel = model;
     _cachedProvider = provider;
 
+    await _renewLease();
     await _persistActiveWindow();
     await _ensureRenewalTicker();
   }
@@ -285,20 +360,46 @@ class KeepAliveService {
   /// 打開另一個窗口時，舊窗口的 timer/background ping 必須停下；新的窗口要等
   /// 下一條真消息產生完整 StructuredPrompt 後，才會重新啟動續期 tick。
   Future<void> claimVisibleWindow({
-    required String conversationId,
-    required String characterId,
+    required ChatSessionIdentity sessionIdentity,
     List<Map<String, String>>? messages,
   }) async {
-    if (_conversationId == conversationId) return;
+    final conversationId = sessionIdentity.conversationId;
+    final characterId = sessionIdentity.characterId;
+    final sameConversation = _conversationId == conversationId;
+    final sameIdentity =
+        _sessionIdentity?.cacheNamespace == sessionIdentity.cacheNamespace;
+    if (sameConversation && sameIdentity) {
+      if (_characterId != null &&
+          _cachedStructuredPrompt != null &&
+          _lastRequestAt != null) {
+        _pausedWindow = _PausedWindow(
+          sessionIdentity: _sessionIdentity!,
+          conversationId: _conversationId!,
+          characterId: _characterId!,
+          startTime: _startTime,
+          lastRequestAt: _lastRequestAt,
+          messages: _cachedMessages,
+          structuredPrompt: _cachedStructuredPrompt,
+          adapter: _cachedAdapter,
+          model: _cachedModel,
+          provider: _cachedProvider,
+        );
+      }
+      await pauseActiveWindow();
+      return;
+    }
+    if (sameConversation) await stop();
 
     // 覆蓋前把還有完整保活上下文的原窗口暫存起來——
     // 沒有這一步，「點開別的對話看一眼」就會無聲殺死保活（prefs 裡的
     // cached prompt / 錨點會被下面的 _persistActiveWindow 一起清掉）。
     if (_conversationId != null &&
         _characterId != null &&
+        _sessionIdentity != null &&
         _cachedStructuredPrompt != null &&
         _lastRequestAt != null) {
       _pausedWindow = _PausedWindow(
+        sessionIdentity: _sessionIdentity!,
         conversationId: _conversationId!,
         characterId: _characterId!,
         startTime: _startTime,
@@ -314,6 +415,7 @@ class KeepAliveService {
     await _cancelRenewalOnly();
     _conversationId = conversationId;
     _characterId = characterId;
+    _sessionIdentity = sessionIdentity;
     _startTime = DateTime.now();
     _lastRequestAt = null;
     _cachedMessages = _copyMessages(messages);
@@ -322,6 +424,7 @@ class KeepAliveService {
     _cachedModel = null;
     _cachedProvider = null;
 
+    await _renewLease();
     await _persistActiveWindow();
   }
 
@@ -330,10 +433,14 @@ class KeepAliveService {
     _timer?.cancel();
     _timer = null;
     _active = false;
+    _leaseToken = null;
+    final activePingAdapter = _activePingAdapter;
+    _activePingAdapter = null;
+    activePingAdapter?.cancelActive();
     _pausedWindow = null;
-    await _cancelBackgroundTask();
     _conversationId = null;
     _characterId = null;
+    _sessionIdentity = null;
     _startTime = null;
     _lastRequestAt = null;
     _cachedMessages = null;
@@ -343,24 +450,40 @@ class KeepAliveService {
     _cachedProvider = null;
 
     final prefs = await SharedPreferences.getInstance();
+    // 先撤銷租約，再等平台後台任務停止；這樣已經醒來的 isolate 也會
+    // 在付費請求前的最後驗證被擋下。
+    await prefs.remove(_keyLeaseToken);
     await prefs.remove(_keyActiveConvId);
     await prefs.remove(_keyActiveCharId);
+    await prefs.remove(_keyActiveContextMode);
+    await prefs.remove(_keyActiveContinuityId);
+    await prefs.remove(_keyActiveUserPersonaId);
+    await prefs.remove(_keyActiveWorldbookSetId);
     await prefs.remove(_keyStartTime);
     await prefs.remove(_keyActiveConvTitle);
-    await prefs.remove(_keyCachedMessages);
-    await prefs.remove(_keyCachedStaticPrompt);
-    await prefs.remove(_keyCachedProfilePrompt);
-    await prefs.remove(_keyCachedDynamicPrompt);
+    await _clearLegacyPayloadKeys(prefs);
+    await _deleteActiveWindowPayload();
     await prefs.remove(_keyCachedModel);
     await prefs.remove(_keyCachedProvider);
     await prefs.remove(_keyLastRequestAt);
+    await _cancelBackgroundTask();
   }
 
   /// 打開正在聊窗口時只暫停 timer，保留首頁入口與心跳。
-  Future<void> pauseActiveWindow() async {
+  void pauseActiveWindowInMemory() {
     _timer?.cancel();
     _timer = null;
     _active = false;
+    final activePingAdapter = _activePingAdapter;
+    _activePingAdapter = null;
+    activePingAdapter?.cancelActive();
+  }
+
+  Future<void> pauseActiveWindow() async {
+    pauseActiveWindowInMemory();
+    _leaseToken = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_keyLeaseToken);
     await _cancelBackgroundTask();
   }
 
@@ -376,6 +499,7 @@ class KeepAliveService {
 
     _conversationId = paused.conversationId;
     _characterId = paused.characterId;
+    _sessionIdentity = paused.sessionIdentity;
     _startTime = paused.startTime;
     _lastRequestAt = paused.lastRequestAt;
     _cachedMessages = paused.messages;
@@ -384,6 +508,7 @@ class KeepAliveService {
     _cachedModel = paused.model;
     _cachedProvider = paused.provider;
 
+    await _renewLease();
     // claim 時 prefs 被覆蓋過，重新持久化；_ensureRenewalTicker 會做
     // 全部資格檢查 + 重啟 timer + 重新註冊後台任務（pause 時被取消掉的）。
     await _persistActiveWindow();
@@ -399,27 +524,35 @@ class KeepAliveService {
 
     if (convId == null || charId == null || startStr == null) return;
 
+    final sessionIdentity = await _validatedPersistedIdentity(
+      prefs,
+      expectedConversationId: convId,
+    );
+    if (sessionIdentity == null || sessionIdentity.characterId != charId) {
+      await stop();
+      return;
+    }
+
     final startTime = DateTime.tryParse(startStr);
     if (startTime == null) return;
 
     _conversationId = convId;
     _characterId = charId;
+    _sessionIdentity = sessionIdentity;
     _startTime = startTime;
-    _cachedMessages = _decodeMessages(prefs.getString(_keyCachedMessages));
-    final staticPrompt = prefs.getString(_keyCachedStaticPrompt);
-    final profilePrompt = prefs.getString(_keyCachedProfilePrompt);
-    final dynamicPrompt = prefs.getString(_keyCachedDynamicPrompt);
-    if (staticPrompt != null || dynamicPrompt != null) {
-      _cachedStructuredPrompt = StructuredPrompt(
-        staticPart: staticPrompt ?? '',
-        profilePart: profilePrompt,
-        dynamicPart: dynamicPrompt ?? '',
-      );
-    }
+    final payload = await _readOrMigratePayload(prefs, sessionIdentity);
+    _restorePayload(payload, sessionIdentity);
     _cachedModel = prefs.getString(_keyCachedModel);
     _cachedProvider = prefs.getString(_keyCachedProvider);
+    _leaseToken = prefs.getString(_keyLeaseToken);
+    _leaseGeneration = prefs.getInt(_keyLeaseGeneration) ?? 0;
     final lastReqStr = prefs.getString(_keyLastRequestAt);
     _lastRequestAt = lastReqStr == null ? null : DateTime.tryParse(lastReqStr);
+
+    if (_leaseToken == null) {
+      await _renewLease();
+      await _persistActiveWindow();
+    }
 
     if (!await MemorySettings.getKeepAliveEnabled()) return;
     await _loadSettings();
@@ -442,6 +575,10 @@ class KeepAliveService {
   /// tick：只在距上次成功請求滿 [_refreshAfter] 時才真的 ping。
   Future<void> _maybePing() async {
     if (!_active) return;
+    // background isolate 可能剛寫入了新的成功時間；不要使用主 isolate
+    // 內存裡已過期的快照再次通過 50 分鐘門檻。
+    await _reloadPersistedAnchors();
+    if (!_active) return;
     final last = _lastRequestAt;
     if (last == null) return;
     if (DateTime.now().difference(last) < _refreshAfter) return;
@@ -455,6 +592,7 @@ class KeepAliveService {
   ///   超過 58 分鐘 → 緩存已死，不燒這一發，等下一條真消息自然重建。
   Future<void> onAppResumed() async {
     if (_conversationId == null || _characterId == null) return;
+    await _reloadPersistedAnchors();
     final startTime = _startTime;
     if (startTime == null ||
         DateTime.now().difference(startTime) >= _maxDuration) {
@@ -472,10 +610,79 @@ class KeepAliveService {
     }
   }
 
+  /// backgroundTick 在另一個 isolate 更新 prefs；主 isolate 回前台時必須
+  /// reload，並保留內存/prefs 兩者較新的錨點，避免重複補針。
+  Future<void> _reloadPersistedAnchors() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    final sessionIdentity = _sessionIdentity;
+    if (prefs.getString(_keyActiveConvId) != _conversationId ||
+        prefs.getString(_keyActiveCharId) != _characterId ||
+        sessionIdentity == null ||
+        !sessionIdentity.matchesCacheMetadata(
+          _persistedIdentityMetadata(prefs),
+        )) {
+      _cancelTimerOnly();
+      return;
+    }
+    _startTime = _newerTimestamp(
+      _startTime,
+      DateTime.tryParse(prefs.getString(_keyStartTime) ?? ''),
+    );
+    _lastRequestAt = _newerTimestamp(
+      _lastRequestAt,
+      DateTime.tryParse(prefs.getString(_keyLastRequestAt) ?? ''),
+    );
+  }
+
+  static DateTime? _newerTimestamp(DateTime? memory, DateTime? persisted) {
+    if (memory == null) return persisted;
+    if (persisted == null) return memory;
+    return persisted.isAfter(memory) ? persisted : memory;
+  }
+
+  @visibleForTesting
+  Future<(DateTime?, DateTime?)> reloadPersistedAnchorsForTesting({
+    String conversationId = 'test-conversation',
+    String characterId = 'test-character',
+    DateTime? startTime,
+    DateTime? lastRequestAt,
+  }) async {
+    _conversationId = conversationId;
+    _characterId = characterId;
+    _startTime = startTime;
+    _lastRequestAt = lastRequestAt;
+    // Legacy anchor tests intentionally exercise timestamp arbitration only;
+    // production restore/ping paths always require a full session identity.
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    if (prefs.getString(_keyActiveConvId) != conversationId ||
+        prefs.getString(_keyActiveCharId) != characterId) {
+      return (_startTime, _lastRequestAt);
+    }
+    _startTime = _newerTimestamp(
+      _startTime,
+      DateTime.tryParse(prefs.getString(_keyStartTime) ?? ''),
+    );
+    _lastRequestAt = _newerTimestamp(
+      _lastRequestAt,
+      DateTime.tryParse(prefs.getString(_keyLastRequestAt) ?? ''),
+    );
+    return (_startTime, _lastRequestAt);
+  }
+
   Future<void> _ping() async {
     final convId = _conversationId;
     final charId = _characterId;
-    if (!_active || convId == null || charId == null) return;
+    final sessionIdentity = _sessionIdentity;
+    final leaseToken = _leaseToken;
+    if (!_active ||
+        convId == null ||
+        charId == null ||
+        sessionIdentity == null ||
+        leaseToken == null) {
+      return;
+    }
 
     final now = DateTime.now();
     if (_startTime != null && now.difference(_startTime!) >= _maxDuration) {
@@ -485,6 +692,7 @@ class KeepAliveService {
 
     if (_isQuietHours(now)) return;
 
+    var pingClaimed = false;
     try {
       final provider = _cachedProvider ?? await ApiSettings.getApiProvider();
       final model = _cachedModel ?? await ApiSettings.getModel();
@@ -498,16 +706,22 @@ class KeepAliveService {
 
       final structuredPrompt = _cachedStructuredPrompt;
       if (structuredPrompt == null) return;
-      if (!_hasCacheableStaticPrompt(
-        structuredPrompt,
-        provider: provider,
-        model: model,
-      )) {
+      if (structuredPrompt.sessionIdentity?.cacheNamespace !=
+          sessionIdentity.cacheNamespace) {
+        _cancelTimerOnly();
         return;
       }
 
       final baseMessages = _copyMessages(_cachedMessages);
       if (baseMessages == null || baseMessages.isEmpty) return;
+      if (!_hasCacheableStaticPrompt(
+        structuredPrompt,
+        provider: provider,
+        model: model,
+        messages: baseMessages,
+      )) {
+        return;
+      }
 
       final messages = <Map<String, String>>[
         ...baseMessages,
@@ -521,15 +735,79 @@ class KeepAliveService {
             overrideModel: model,
           );
 
-      CacheSession.conversationId = convId;
-      final response = await adapter.sendMessage(
-        messages: messages,
+      if (!await _ownsPersistedLease(
+        conversationId: convId,
+        characterId: charId,
+        leaseToken: leaseToken,
+      )) {
+        return;
+      }
+
+      // 主 isolate、WorkManager 與前台服務可能同時走到這裡；SQLite
+      // transaction 是跨 isolate 的原子 claim，只有一方能真正發送。
+      pingClaimed = await DatabaseHelper.tryClaimKeepAlivePing(
+        conversationId: convId,
+        characterId: charId,
+        leaseToken: leaseToken,
+        now: DateTime.now(),
+        claimFor: const Duration(minutes: 10),
+      );
+      if (!pingClaimed) return;
+
+      CacheSession.bind(sessionIdentity);
+      _activePingAdapter = adapter;
+      late String response;
+      ApiUsage? usage;
+      try {
+        response = await adapter.sendMessage(
+          messages: messages,
+          model: model,
+          structuredPrompt: StructuredPrompt(
+            sessionIdentity: sessionIdentity,
+            staticPart: structuredPrompt.staticPart,
+            profilePart: structuredPrompt.profilePart,
+            windowPart: structuredPrompt.windowPart,
+            controlPart: structuredPrompt.controlPart,
+            liveStatePart: '',
+            cacheChannel: structuredPrompt.cacheChannel,
+          ),
+          onUsage: (value) => usage = value,
+        );
+      } finally {
+        if (identical(_activePingAdapter, adapter)) _activePingAdapter = null;
+      }
+
+      if (!await _ownsPersistedLease(
+        conversationId: convId,
+        characterId: charId,
+        leaseToken: leaseToken,
+      )) {
+        return;
+      }
+
+      await TokenTracker().recordRealUsage(
+        provider: provider,
         model: model,
-        structuredPrompt: structuredPrompt,
+        usage: usage ?? const ApiUsage(),
+        characterId: charId,
+        conversationId: convId,
+        requestKind: ApiRequestKind.keepAlive,
       );
 
-      // ping 成功 = 緩存 TTL 續期，刷新錨點
-      _lastRequestAt = DateTime.now();
+      // ping 成功 = 緩存 TTL 續期，先把跨 isolate 的 cooldown 寫入 guard，
+      // 再更新 SharedPreferences 錨點。即使另一個 isolate 手上的 prefs 快照
+      // 還沒刷新，也不會在這段時間內重複燒同一針。
+      final completedAt = DateTime.now();
+      final guardCommitted = await DatabaseHelper.completeKeepAlivePing(
+        conversationId: convId,
+        characterId: charId,
+        leaseToken: leaseToken,
+        completedAt: completedAt,
+        cooldown: _refreshAfter,
+      );
+      if (!guardCommitted) return;
+      pingClaimed = false;
+      _lastRequestAt = completedAt;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         _keyLastRequestAt,
@@ -541,7 +819,28 @@ class KeepAliveService {
         await _saveHeartbeat(charId, heartbeat);
       }
     } catch (e) {
-      developer.log('保活 ping 失敗', error: e, name: 'KeepAliveService');
+      developer.log(
+        '保活 ping 失敗',
+        error: ApiErrorLocalizer.sanitizeRawLog('$e'),
+        name: 'KeepAliveService',
+      );
+    } finally {
+      if (pingClaimed) {
+        try {
+          await DatabaseHelper.releaseKeepAlivePing(
+            conversationId: convId,
+            characterId: charId,
+            leaseToken: leaseToken,
+            releasedAt: DateTime.now(),
+          );
+        } catch (e) {
+          developer.log(
+            '保活 ping claim 釋放失敗',
+            error: e,
+            name: 'KeepAliveService',
+          );
+        }
+      }
     }
   }
 
@@ -581,6 +880,179 @@ class KeepAliveService {
     }
   }
 
+  static Future<Directory?> _payloadDirectory() async {
+    try {
+      final base = payloadDirectoryProviderForTesting != null
+          ? await payloadDirectoryProviderForTesting!()
+          : await getApplicationSupportDirectory();
+      final directory = Directory('${base.path}/$_payloadDirectoryName');
+      await directory.create(recursive: true);
+      return directory;
+    } on MissingPluginException {
+      return null;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  static Future<Map<String, dynamic>?> _readActiveWindowPayload({
+    required String conversationId,
+    required String cacheNamespace,
+  }) async {
+    final directory = await _payloadDirectory();
+    if (directory == null) return null;
+    final file = File('${directory.path}/$_payloadFileName');
+    try {
+      if (!await file.exists()) return null;
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! Map) return null;
+      final payload = Map<String, dynamic>.from(decoded);
+      if (payload['conversation_id'] != conversationId ||
+          payload['cache_namespace'] != cacheNamespace) {
+        return null;
+      }
+      return payload;
+    } on FormatException {
+      return null;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  static Future<bool> _writeActiveWindowPayload(
+    Map<String, Object?> payload,
+  ) async {
+    final directory = await _payloadDirectory();
+    if (directory == null) return false;
+    final target = File('${directory.path}/$_payloadFileName');
+    final temp = File(
+      '${target.path}.tmp.${DateTime.now().microsecondsSinceEpoch}',
+    );
+    try {
+      await temp.writeAsString(jsonEncode(payload), flush: true);
+      await temp.rename(target.path);
+      return true;
+    } on FileSystemException {
+      try {
+        if (await temp.exists()) await temp.delete();
+      } on FileSystemException {
+        // Best effort cleanup only.
+      }
+      return false;
+    }
+  }
+
+  static Future<void> _deleteActiveWindowPayload() async {
+    final directory = await _payloadDirectory();
+    if (directory == null) return;
+    final file = File('${directory.path}/$_payloadFileName');
+    try {
+      if (await file.exists()) await file.delete();
+    } on FileSystemException {
+      // A stale payload is rejected by the conversation/cache namespace guard.
+    }
+  }
+
+  static Map<String, Object?>? _legacyPayload(
+    SharedPreferences prefs,
+    ChatSessionIdentity identity,
+  ) {
+    final messages = prefs.getString(_keyCachedMessages);
+    final staticPrompt = prefs.getString(_keyCachedStaticPrompt);
+    final profilePrompt = prefs.getString(_keyCachedProfilePrompt);
+    final windowPrompt = prefs.getString(_keyCachedWindowPrompt);
+    final controlPrompt = prefs.getString(_keyCachedControlPrompt);
+    if (messages == null &&
+        staticPrompt == null &&
+        profilePrompt == null &&
+        windowPrompt == null &&
+        controlPrompt == null) {
+      return null;
+    }
+    Object? decodedMessages;
+    if (messages != null) {
+      try {
+        decodedMessages = jsonDecode(messages);
+      } on FormatException {
+        decodedMessages = null;
+      }
+    }
+    return <String, Object?>{
+      'conversation_id': identity.conversationId,
+      'cache_namespace': identity.cacheNamespace,
+      'messages': decodedMessages,
+      'static_prompt': staticPrompt,
+      'profile_prompt': profilePrompt,
+      'window_prompt': windowPrompt,
+      'control_prompt': controlPrompt,
+    };
+  }
+
+  static Future<void> _clearLegacyPayloadKeys(SharedPreferences prefs) async {
+    await prefs.remove(_keyCachedMessages);
+    await prefs.remove(_keyCachedStaticPrompt);
+    await prefs.remove(_keyCachedProfilePrompt);
+    await prefs.remove(_keyCachedWindowPrompt);
+    await prefs.remove(_keyCachedControlPrompt);
+    await prefs.remove(_keyCachedTurnPrompt);
+    await prefs.remove(_keyCachedDynamicPrompt);
+    await prefs.remove(_keyCachedStableDynamicPrompt);
+  }
+
+  static Future<Map<String, dynamic>?> _readOrMigratePayload(
+    SharedPreferences prefs,
+    ChatSessionIdentity identity,
+  ) async {
+    final payload = await _readActiveWindowPayload(
+      conversationId: identity.conversationId,
+      cacheNamespace: identity.cacheNamespace,
+    );
+    if (payload != null) return payload;
+    final legacy = _legacyPayload(prefs, identity);
+    if (legacy == null) return null;
+    if (await _writeActiveWindowPayload(legacy)) {
+      await _clearLegacyPayloadKeys(prefs);
+    }
+    return Map<String, dynamic>.from(legacy);
+  }
+
+  void _restorePayload(
+    Map<String, dynamic>? payload,
+    ChatSessionIdentity identity,
+  ) {
+    _cachedMessages = payload?['messages'] == null
+        ? null
+        : _decodeMessages(jsonEncode(payload!['messages']));
+    final staticPrompt = payload?['static_prompt']?.toString();
+    final profilePrompt = payload?['profile_prompt']?.toString();
+    final windowPrompt = payload?['window_prompt']?.toString();
+    final controlPrompt = payload?['control_prompt']?.toString() ?? '';
+    if (staticPrompt != null || controlPrompt.isNotEmpty) {
+      _cachedStructuredPrompt = StructuredPrompt(
+        sessionIdentity: identity,
+        staticPart: staticPrompt ?? '',
+        profilePart: profilePrompt,
+        windowPart: windowPrompt ?? '',
+        controlPart: controlPrompt,
+      );
+    } else {
+      _cachedStructuredPrompt = null;
+    }
+  }
+
+  @visibleForTesting
+  static Future<bool> writePayloadForTesting(Map<String, Object?> payload) =>
+      _writeActiveWindowPayload(payload);
+
+  @visibleForTesting
+  static Future<Map<String, dynamic>?> readPayloadForTesting({
+    required String conversationId,
+    required String cacheNamespace,
+  }) => _readActiveWindowPayload(
+    conversationId: conversationId,
+    cacheNamespace: cacheNamespace,
+  );
+
   void _cancelTimerOnly() {
     _timer?.cancel();
     _timer = null;
@@ -600,17 +1072,24 @@ class KeepAliveService {
 
     final convId = _conversationId;
     final charId = _characterId;
+    final sessionIdentity = _sessionIdentity;
     final startTime = _startTime;
     final lastRequestAt = _lastRequestAt;
     final structuredPrompt = _cachedStructuredPrompt;
     final messages = _copyMessages(_cachedMessages);
     if (convId == null ||
         charId == null ||
+        sessionIdentity == null ||
         startTime == null ||
         lastRequestAt == null ||
         structuredPrompt == null ||
         messages == null ||
         messages.isEmpty) {
+      await _cancelRenewalOnly();
+      return;
+    }
+    if (structuredPrompt.sessionIdentity?.cacheNamespace !=
+        sessionIdentity.cacheNamespace) {
       await _cancelRenewalOnly();
       return;
     }
@@ -639,6 +1118,7 @@ class KeepAliveService {
       structuredPrompt,
       provider: provider,
       model: model,
+      messages: messages,
     )) {
       await _cancelRenewalOnly();
       return;
@@ -653,13 +1133,39 @@ class KeepAliveService {
   Future<void> _persistActiveWindow() async {
     final convId = _conversationId;
     final charId = _characterId;
+    final sessionIdentity = _sessionIdentity;
     final startTime = _startTime;
-    if (convId == null || charId == null || startTime == null) return;
+    if (convId == null ||
+        charId == null ||
+        sessionIdentity == null ||
+        startTime == null) {
+      return;
+    }
+
+    final conversation = await DatabaseHelper.getConversation(convId);
+    final storedIdentity = ChatSessionIdentity.fromConversation(
+      expectedConversationId: convId,
+      conversation: conversation,
+    );
+    if (storedIdentity.cacheNamespace != sessionIdentity.cacheNamespace) {
+      throw StateError('Keep-alive window identity changed for $convId');
+    }
+    final promptIdentity = _cachedStructuredPrompt?.sessionIdentity;
+    if (_cachedStructuredPrompt != null &&
+        promptIdentity?.cacheNamespace != sessionIdentity.cacheNamespace) {
+      throw StateError('Keep-alive prompt identity mismatch for $convId');
+    }
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyActiveConvId, convId);
     await prefs.setString(_keyActiveCharId, charId);
+    await _persistIdentityMetadata(prefs, sessionIdentity);
     await prefs.setString(_keyStartTime, startTime.toIso8601String());
+    final leaseToken = _leaseToken;
+    if (leaseToken != null) {
+      await prefs.setString(_keyLeaseToken, leaseToken);
+      await prefs.setInt(_keyLeaseGeneration, _leaseGeneration);
+    }
     if (_lastRequestAt != null) {
       await prefs.setString(
         _keyLastRequestAt,
@@ -669,43 +1175,26 @@ class KeepAliveService {
       await prefs.remove(_keyLastRequestAt);
     }
 
-    final conv = await DatabaseHelper.getConversation(convId);
-    if (conv?.title != null && conv!.title!.isNotEmpty) {
-      await prefs.setString(_keyActiveConvTitle, conv.title!);
+    if (conversation?.title != null && conversation!.title!.isNotEmpty) {
+      await prefs.setString(_keyActiveConvTitle, conversation.title!);
     } else {
       await prefs.remove(_keyActiveConvTitle);
     }
 
     final messages = _copyMessages(_cachedMessages);
-    if (messages == null) {
-      await prefs.remove(_keyCachedMessages);
-    } else {
-      await prefs.setString(_keyCachedMessages, jsonEncode(messages));
-    }
-
     final structuredPrompt = _cachedStructuredPrompt;
-    if (structuredPrompt == null) {
-      await prefs.remove(_keyCachedStaticPrompt);
-      await prefs.remove(_keyCachedProfilePrompt);
-      await prefs.remove(_keyCachedDynamicPrompt);
-    } else {
-      await prefs.setString(
-        _keyCachedStaticPrompt,
-        structuredPrompt.staticPart,
-      );
-      if (structuredPrompt.profilePart != null) {
-        await prefs.setString(
-          _keyCachedProfilePrompt,
-          structuredPrompt.profilePart!,
-        );
-      } else {
-        await prefs.remove(_keyCachedProfilePrompt);
-      }
-      await prefs.setString(
-        _keyCachedDynamicPrompt,
-        structuredPrompt.dynamicPart,
-      );
-    }
+    await _writeActiveWindowPayload(<String, Object?>{
+      'conversation_id': sessionIdentity.conversationId,
+      'cache_namespace': sessionIdentity.cacheNamespace,
+      'messages': messages,
+      'static_prompt': structuredPrompt?.staticPart,
+      'profile_prompt': structuredPrompt?.profilePart,
+      'window_prompt': structuredPrompt?.windowPart,
+      'control_prompt': structuredPrompt?.controlPart,
+    });
+    // 明文對話與 Prompt 不再保留於 SharedPreferences；即使檔案系統
+    // 暫時不可用，也不能回退寫入舊 key。
+    await _clearLegacyPayloadKeys(prefs);
 
     if (_cachedModel == null || _cachedModel!.isEmpty) {
       await prefs.remove(_keyCachedModel);
@@ -718,6 +1207,134 @@ class KeepAliveService {
     } else {
       await prefs.setString(_keyCachedProvider, _cachedProvider!);
     }
+  }
+
+  static Map<String, String?> _persistedIdentityMetadata(
+    SharedPreferences prefs,
+  ) => <String, String?>{
+    'conversation_id': prefs.getString(_keyActiveConvId),
+    'character_id': prefs.getString(_keyActiveCharId),
+    'context_mode': prefs.getString(_keyActiveContextMode),
+    'continuity_id': prefs.getString(_keyActiveContinuityId),
+    'user_persona_id': prefs.getString(_keyActiveUserPersonaId),
+    'worldbook_set_id': prefs.getString(_keyActiveWorldbookSetId),
+  };
+
+  static Future<void> _persistIdentityMetadata(
+    SharedPreferences prefs,
+    ChatSessionIdentity identity,
+  ) async {
+    await prefs.setString(
+      _keyActiveContextMode,
+      identity.contextMode.storageValue,
+    );
+    await prefs.setString(_keyActiveContinuityId, identity.continuityId);
+    await prefs.setString(
+      _keyActiveUserPersonaId,
+      identity.userPersonaId ?? '',
+    );
+    await prefs.setString(
+      _keyActiveWorldbookSetId,
+      identity.worldbookSetId ?? '',
+    );
+  }
+
+  static Future<ChatSessionIdentity?> _validatedPersistedIdentity(
+    SharedPreferences prefs, {
+    required String expectedConversationId,
+  }) async {
+    try {
+      final conversation = await DatabaseHelper.getConversation(
+        expectedConversationId,
+      );
+      final identity = ChatSessionIdentity.fromConversation(
+        expectedConversationId: expectedConversationId,
+        conversation: conversation,
+      );
+      return identity.matchesCacheMetadata(_persistedIdentityMetadata(prefs))
+          ? identity
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _renewLease() async {
+    final convId = _conversationId;
+    final charId = _characterId;
+    final sessionIdentity = _sessionIdentity;
+    if (convId == null || charId == null || sessionIdentity == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    final persistedGeneration = prefs.getInt(_keyLeaseGeneration) ?? 0;
+    _leaseGeneration =
+        (_leaseGeneration > persistedGeneration
+            ? _leaseGeneration
+            : persistedGeneration) +
+        1;
+    _leaseToken = '$convId:$_leaseGeneration';
+    // Identity metadata lands before the new token. A worker that wakes in
+    // between fails closed instead of pairing a fresh lease with stale mode.
+    await _persistIdentityMetadata(prefs, sessionIdentity);
+    await prefs.setInt(_keyLeaseGeneration, _leaseGeneration);
+    await prefs.setString(_keyLeaseToken, _leaseToken!);
+    await DatabaseHelper.resetKeepAlivePingGuard(
+      conversationId: convId,
+      characterId: charId,
+      leaseToken: _leaseToken!,
+      now: DateTime.now(),
+    );
+  }
+
+  Future<bool> _ownsPersistedLease({
+    required String conversationId,
+    required String characterId,
+    required String leaseToken,
+  }) async {
+    final sessionIdentity = _sessionIdentity;
+    if (sessionIdentity == null ||
+        sessionIdentity.conversationId != conversationId ||
+        sessionIdentity.characterId != characterId) {
+      return false;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    return _leaseMatches(
+      prefs,
+      sessionIdentity: sessionIdentity,
+      leaseToken: leaseToken,
+    );
+  }
+
+  static bool _leaseMatches(
+    SharedPreferences prefs, {
+    required ChatSessionIdentity sessionIdentity,
+    required String leaseToken,
+  }) {
+    final conversationId = sessionIdentity.conversationId;
+    final characterId = sessionIdentity.characterId;
+    return leaseToken.startsWith('$conversationId:') &&
+        prefs.getString(_keyActiveConvId) == conversationId &&
+        prefs.getString(_keyActiveCharId) == characterId &&
+        sessionIdentity.matchesCacheMetadata(
+          _persistedIdentityMetadata(prefs),
+        ) &&
+        prefs.getString(_keyLeaseToken) == leaseToken;
+  }
+
+  @visibleForTesting
+  Future<bool> ownsPersistedLeaseForTesting({
+    required String conversationId,
+    required String characterId,
+    required String leaseToken,
+  }) {
+    return SharedPreferences.getInstance().then(
+      (prefs) =>
+          leaseToken.startsWith('$conversationId:') &&
+          prefs.getString(_keyActiveConvId) == conversationId &&
+          prefs.getString(_keyActiveCharId) == characterId &&
+          prefs.getString(_keyLeaseToken) == leaseToken,
+    );
   }
 
   static Future<bool> _canUseCloseWindowKeepAlive({
@@ -751,18 +1368,19 @@ class KeepAliveService {
     StructuredPrompt prompt, {
     required String provider,
     required String model,
+    required List<Map<String, String>> messages,
   }) {
-    final staticPart = prompt.staticPart.trim();
-    if (staticPart.isEmpty) return false;
+    final cacheableContext = prompt.cacheableParts.join('\n\n').trim();
+    if (cacheableContext.isEmpty) return false;
 
-    // Gemini explicit cachedContents 只緩存 systemInstruction/staticPart；
-    // 門檻不到時 GeminiService 會降級普通請求，所以保活也不該發。
+    // Gemini explicit cachedContents 同時緩存穩定 system 前綴與舊對話
+    // 快照；門檻不到時 GeminiService 會降級普通請求，所以保活也不該發。
     if (provider.toLowerCase() == 'gemini') {
-      final threshold = TokenEstimator.cacheThresholdForModel(
-        provider: provider,
+      return GeminiService.hasCacheableExplicitPrefix(
+        prompt: prompt,
+        messages: messages,
         model: model,
       );
-      return TokenEstimator.estimate(staticPart) >= threshold;
     }
 
     return true;
@@ -814,6 +1432,17 @@ class KeepAliveService {
         prefs.getString(_keyActiveCharId) != characterId) {
       return null;
     }
+    final conversationId = prefs.getString(_keyActiveConvId);
+    if (conversationId != null && conversationId.isNotEmpty) {
+      final conversation = await DatabaseHelper.getConversation(conversationId);
+      final currentTitle = conversation?.title?.trim() ?? '';
+      if (currentTitle.isNotEmpty) {
+        if (prefs.getString(_keyActiveConvTitle) != currentTitle) {
+          await prefs.setString(_keyActiveConvTitle, currentTitle);
+        }
+        return currentTitle;
+      }
+    }
     return prefs.getString(_keyActiveConvTitle);
   }
 
@@ -860,6 +1489,12 @@ When normal conversation resumes, continue the previous context, tone, and relat
 請結合該窗口上下文，只回覆一個 45-150 的合理心跳數字。
 這條消息與你的回覆都不屬於正式對話內容；請勿影響上下文流暢度。
 恢復正常對話時，請延續先前上下文、語氣與關係狀態。''',
+      zhCN:
+          '''【隐藏保活消息】
+保活机制启动。$name暂时在忙。
+请结合该窗口上下文，只回复一个 45-150 的合理心跳数字。
+这条消息与你的回复都不属于正式对话内容；请勿影响上下文流畅度。
+恢复正常对话时，请延续先前上下文、语气与关系状态。''',
     );
   }
 }

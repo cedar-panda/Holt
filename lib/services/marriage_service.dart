@@ -4,7 +4,7 @@ import 'locale_strings.dart';
 
 // 結婚證彩蛋 —— 計數解鎖 + 簽署狀態（per-character 持久）。
 //
-// 規則（昭昭定）：雙方消息中「結婚/求婚」提及累計 12 次解鎖；
+// 規則（作者定）：雙方消息中「結婚/求婚」提及累計 12 次解鎖；
 // 負面語境（不想結婚、拒絕求婚、不結婚、討厭結婚…）每次 -1。
 // 解鎖後輸入框＋選單出現結婚證簽署書 → 掛起隨消息發出 →
 // 她 `<sign_marriage/>` 簽署 → 證書入背包、角色卡名下「已婚」、
@@ -41,6 +41,12 @@ class MarriageService {
     r'(不想|不要|不會|不会|不能|別|别|拒絕|拒绝|討厭|讨厌|不喜歡|不喜欢|反感|噁心|恶心|不)'
     r'[^。！!？?\n，,]{0,4}(結婚|结婚|求婚)',
   );
+
+  /// 結婚證標記與系統說明只給模型，永不出現在氣泡、複製或重發文字。
+  static String stripHiddenCertMetadata(String text) => text
+      .replaceAll(RegExp(r'\[marriage_cert[^\]]*\]\s*[（(][\s\S]*?[）)]'), '')
+      .replaceAll(RegExp(r'\[marriage_cert[^\]]*\]'), '')
+      .trim();
 
   /// 消息落庫時掃描計數（user 和 char 兩側都調）。
   /// 已簽署的角色不再計數。

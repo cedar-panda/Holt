@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'orbit_loading_indicator.dart';
 import '../services/tts_service.dart';
+import 'bubble_action_glyph.dart';
 
 /// 氣泡下方 TTS 播放按鈕
 ///
@@ -15,12 +16,14 @@ class TtsPlayButton extends StatefulWidget {
   final String? messageId;
   final VoidCallback onTap;
   final double size;
+  final Color? idleColor;
 
   const TtsPlayButton({
     super.key,
     required this.messageId,
     required this.onTap,
     this.size = 13,
+    this.idleColor,
   });
 
   @override
@@ -33,6 +36,7 @@ class _TtsPlayButtonState extends State<TtsPlayButton>
   late List<AnimationController> _barCtrls;
   // 連接旋轉
   late AnimationController _connectCtrl;
+  bool _reduceMotion = false;
 
   TtsButtonState _state = TtsButtonState.idle;
 
@@ -55,6 +59,15 @@ class _TtsPlayButtonState extends State<TtsPlayButton>
     // 監聽 TTS 狀態
     TtsService.stateNotifier.addListener(_onTtsChanged);
     TtsService.playingMessageId.addListener(_onTtsChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion == reduceMotion) return;
+    _reduceMotion = reduceMotion;
+    _syncAnimations();
   }
 
   void _onTtsChanged() {
@@ -80,6 +93,13 @@ class _TtsPlayButtonState extends State<TtsPlayButton>
   }
 
   void _syncAnimations() {
+    if (_reduceMotion) {
+      _connectCtrl.stop();
+      for (final controller in _barCtrls) {
+        controller.stop();
+      }
+      return;
+    }
     switch (_state) {
       case TtsButtonState.idle:
         _connectCtrl.stop();
@@ -138,27 +158,36 @@ class _TtsPlayButtonState extends State<TtsPlayButton>
     }
   }
 
-  /// 靜態：play_circle 圖標
+  /// 靜態：聲波圖標；播放時切換成真正跳動的三條音波。
   Widget _buildIdleIcon() {
-    return Icon(
-      Icons.play_circle_outline,
-      size: widget.size,
-      color: YanciTheme.textSecondary.withValues(alpha: 0.45),
+    return Center(
+      child: BubbleActionGlyph(
+        type: BubbleActionGlyphType.soundWave,
+        size: widget.size,
+        color:
+            widget.idleColor ??
+            YanciTheme.textSecondary.withValues(alpha: 0.45),
+      ),
     );
   }
+
+  /// 載入圈相對整框的大小。
+  static const double _connectingScale = 0.7;
 
   /// 連接中：正圓軌道 + 雙珠接力碰撞
   Widget _buildConnecting() {
     return AnimatedBuilder(
       animation: _connectCtrl,
       builder: (_, _) {
-        return SizedBox(
-          width: widget.size,
-          height: widget.size,
-          child: CustomPaint(
-            painter: OrbitPainter(
-              progress: _connectCtrl.value,
-              color: YanciTheme.accent,
+        // 聲波圖示只佔框的中間一塊；載入圈撐滿整框會大一圈，縮到跟圖示差不多。
+        return Center(
+          child: SizedBox.square(
+            dimension: widget.size * _connectingScale,
+            child: CustomPaint(
+              painter: OrbitPainter(
+                progress: _connectCtrl.value,
+                color: YanciTheme.accent,
+              ),
             ),
           ),
         );
@@ -170,7 +199,7 @@ class _TtsPlayButtonState extends State<TtsPlayButton>
   Widget _buildPlayingBars() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: List.generate(3, (i) {
         return AnimatedBuilder(
           animation: _barCtrls[i],
@@ -180,8 +209,9 @@ class _TtsPlayButtonState extends State<TtsPlayButton>
             final h = minH + _barCtrls[i].value * (maxH - minH);
 
             return Container(
-              margin: const EdgeInsets.symmetric(horizontal: 0.8),
-              width: 2,
+              margin: const EdgeInsets.symmetric(horizontal: 0.6),
+              // 音波粗細跟著按鈕尺寸走（15 → 1.5、17 → 1.7）。
+              width: widget.size / 10,
               height: h,
               decoration: BoxDecoration(
                 color: YanciTheme.accent.withValues(

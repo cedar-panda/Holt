@@ -3,6 +3,9 @@ import '../theme/app_theme.dart';
 import '../services/context_compressor.dart';
 import '../services/locale_strings.dart';
 import '../widgets/gradient_background.dart';
+import '../models/context_mode.dart';
+import '../widgets/context_mode_pill.dart';
+import '../theme/holt_page_transitions.dart';
 
 /// 上下文壓縮 debug 頁（開發用，user 不可見）
 class ContextDebugScreen extends StatefulWidget {
@@ -17,6 +20,7 @@ class _ContextDebugScreenState extends State<ContextDebugScreen> {
   Map<String, dynamic>? _info;
   bool _loading = true;
   bool _editing = false;
+  ContextMode _mode = ContextMode.daily;
 
   @override
   void initState() {
@@ -25,7 +29,10 @@ class _ContextDebugScreenState extends State<ContextDebugScreen> {
   }
 
   Future<void> _load() async {
-    final info = await ContextCompressor.getDebugInfo(widget.characterId);
+    final info = await ContextCompressor.getDebugInfo(
+      widget.characterId,
+      contextMode: _mode,
+    );
     if (mounted) {
       setState(() {
         _info = info;
@@ -55,6 +62,17 @@ class _ContextDebugScreenState extends State<ContextDebugScreen> {
                       onPressed: () => Navigator.pop(context),
                     ),
                     const Spacer(),
+                    ContextModePill(
+                      mode: _mode,
+                      onChanged: (mode) {
+                        setState(() {
+                          _mode = mode;
+                          _loading = true;
+                        });
+                        _load();
+                      },
+                    ),
+                    const SizedBox(width: 8),
                     Text(
                       'Context Debug',
                       style: YanciTheme.bodyText.copyWith(
@@ -99,7 +117,7 @@ class _ContextDebugScreenState extends State<ContextDebugScreen> {
     final summaryTotal = _info!['summaryTokenTotal'] as int;
     final keywordTotal = _info!['keywordTokenTotal'] as int;
     final summaryCap = _info!['summaryCap'] as int;
-    final keywordCap = _info!['keywordCap'] as int;
+    final keywordCap = _info!['keywordCap'] as int?;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -118,7 +136,12 @@ class _ContextDebugScreenState extends State<ContextDebugScreen> {
               ),
               const SizedBox(height: 8),
               _row('Summary tokens', '$summaryTotal / $summaryCap'),
-              _row('Keyword tokens', '$keywordTotal / $keywordCap'),
+              _row(
+                'Keyword tokens',
+                keywordCap == null
+                    ? '$keywordTotal / unlimited'
+                    : '$keywordTotal / $keywordCap',
+              ),
               _row('Summary blocks', '${summaryBlocks.length}'),
               _row('Keyword blocks', '${keywordBlocks.length}'),
             ],
@@ -495,7 +518,7 @@ class _ContextDebugScreenState extends State<ContextDebugScreen> {
   }
 
   Future<String?> _askRevisionIssue(String original) async {
-    return showDialog<String>(
+    return showHoltDialog<String>(
       context: context,
       builder: (ctx) => _SummaryRevisionDialog(original: original),
     );

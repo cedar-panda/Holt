@@ -32,8 +32,12 @@ class ThemePreset {
   // 氣泡漸變（可選，設了就用漸變代替純色）
   final Color? aiBubbleTop;
 
-  // 背景粒子效果：null=神經網路碎片（默認）, 'stars'=星光
+  // 背景粒子效果：null=神經網路碎片（默認）, 'stars'=星光, 'rain'=雨絲, 'firefly'=螢火蟲, 'leaf'=落葉, 'snow'=飄雪
   final String? bgEffect;
+
+  // 可縮放氣泡框 PNG（疊在純色氣泡外層，null=不使用）
+  final String? bubbleAiAsset;
+  final String? bubbleUserAsset;
 
   const ThemePreset({
     required this.id,
@@ -63,144 +67,86 @@ class ThemePreset {
     required this.starGlow,
     this.aiBubbleTop,
     this.bgEffect,
+    this.bubbleAiAsset,
+    this.bubbleUserAsset,
   });
 
   List<Color> get gradient => [bg1, bg2, bg3, bg4];
 }
 
 /// ═══════════════════════════════════
-/// 七套主題 — yanci
+/// 8 亮 + 8 暗 — yanci
 /// ═══════════════════════════════════
 
 const presets = <ThemePreset>[
-  // ── 亮色組 ──
-  dawnPreset,
-  ivoryPreset,
-  snowPreset,
-  lattePreset,
-  bloomPreset,
-  pinkPreset,
-  sodaPreset,
-  // ── 暗色組 ──
-  midnightPreset,
-  nightlampPreset,
-  tipsyPreset,
-  mistPreset,
-  bambooPreset,
-  icedPreset,
-  neonPreset,
+  // ── 亮色組（8）──
+  dawnPreset, // 曦光
+  ivoryPreset, // 象牙白
+  snowPreset, // 初雪
+  changAnPreset, // 長安
+  bloomPreset, // 花信
+  pinkPreset, // 玫瑰露
+  sodaPreset, // 海鹽蘇打
+  taroPreset, // 奶芋
+  // ── 暗色組（8）──
+  nightlampPreset, // 夜燈
+  yanciPreset, // 未洗硯
+  tidalPreset, // 潮汐
+  icedPreset, // 冬夜
+  mistPreset, // 迷霧
+  neonPreset, // 街角
+  blazePreset, // 燎
+  neonPinkPreset, // 夜櫻
 ];
 
-// ─── 1. 晨光（亮色默認）───
+// ─── 1. 曦光（亮色默認）───
 // 真正的黎明色階：地平線暖桃 → 玫瑰粉 → 藤紫 → 淺藍灰
 const dawnPreset = ThemePreset(
   id: 'dawn',
-  name: '晨光',
+  name: '曦光',
   subtitle: '清晨透進紗簾的光',
   isDark: false,
-  bg1: Color(0xFFF2DDD0),  // 地平線的暖桃光
-  bg2: Color(0xFFECD4DC),  // 天際的玫瑰粉
-  bg3: Color(0xFFE0D4E4),  // 中層淡藤紫
-  bg4: Color(0xFFD8DCE8),  // 高空的淺長春花藍
+  bg1: Color(0xFFF2DDD0), // 地平線的暖桃光
+  bg2: Color(0xFFECD4DC), // 天際的玫瑰粉
+  bg3: Color(0xFFE0D4E4), // 中層淡藤紫
+  bg4: Color(0xFFD8DCE8), // 高空的淺長春花藍
   aiBubble: Color(0xFFFAF6F3),
   userBubble: Color(0xFFEFE4EC),
   aiBubbleBorder: Color(0x28A090B0),
   userBubbleBorder: Color(0x28B8A0C0),
-  textPrimary: Color(0xFF484050),
-  textSecondary: Color(0xFF787080),
-  textOnBubble: Color(0xFF464050),
-  accent: Color(0xFF9680B4),      // 藤花紫 — 清透明亮
-  accentLight: Color(0xFFBCA8D0),  // 淡藤光
+  textPrimary: Color(0xFF342C3D),
+  textSecondary: Color(0xFF61576C),
+  textOnBubble: Color(0xFF362E3F),
+  accent: Color(0xFF9680B4), // 藤花紫 — 清透明亮
+  accentLight: Color(0xFFBCA8D0), // 淡藤光
   accentGlow: Color(0x28B098C0),
   glassWhite: Color(0x80FFFFFF),
   glassBorder: Color(0x40FFFFFF),
   glassInputBg: Color(0xB3FFFFFF),
   navBarBg: Color(0xE6F8F4F2),
-  navInactive: Color(0xFF908898),
-  starColor: Color(0xBBE8E0F0),
-  starGlow: Color(0x35D8D0E0),
+  navInactive: Color(0xFF7D7488),
+  starColor: Color(0x66E8E0F0),
+  starGlow: Color(0x1CD8D0E0),
 );
 
-// ─── 2. 深夜書房（暗色默認）───
-// 同一個房間入了夜，琥珀金壓暗一階
-const midnightPreset = ThemePreset(
-  id: 'midnight',
-  name: '深夜書房',
-  subtitle: '同一個房間入了夜',
-  isDark: true,
-  bg1: Color(0xFF2A2028),
-  bg2: Color(0xFF252030),
-  bg3: Color(0xFF1E2530),
-  bg4: Color(0xFF1C2628),
-  // 氣泡回歸背景的紫黑同族（舊版棕調混紫底發髒）；
-  // 琥珀感交給邊框和 accent 點綴
-  aiBubble: Color(0xFF423A4A),
-  userBubble: Color(0xFF2E3542),
-  aiBubbleBorder: Color(0x48B8855C),
-  userBubbleBorder: Color(0x38A080B0),
-  textPrimary: Color(0xFFE8E0D8),
-  textSecondary: Color(0xFF918C88),
-  textOnBubble: Color(0xFFD8D0C8),
-  accent: Color(0xFFB8855C),
-  accentLight: Color(0xFFC49570),
-  accentGlow: Color(0x40B8855C),
-  glassWhite: Color(0x30000000),
-  glassBorder: Color(0x20FFFFFF),
-  glassInputBg: Color(0xB3252228),
-  navBarBg: Color(0xE6201E22),
-  navInactive: Color(0xFF706767),
-  starColor: Color(0xDDEEDDCC),
-  starGlow: Color(0x60EEDDCC),
-);
-
-// ─── 3. 墨竹 ───
-// 深綠墨灰，竹林裡的書齋
-const bambooPreset = ThemePreset(
-  id: 'bamboo',
-  name: '墨竹',
-  subtitle: '竹林裡的書齋',
-  isDark: true,
-  bg1: Color(0xFF1A2420),
-  bg2: Color(0xFF1C2822),
-  bg3: Color(0xFF1E2A24),
-  bg4: Color(0xFF1A2620),
-  aiBubble: Color(0xFF384338),
-  userBubble: Color(0xFF273A40),
-  aiBubbleBorder: Color(0x387AA06A),
-  userBubbleBorder: Color(0x38608050),
-  textPrimary: Color(0xFFD0D8CC),
-  textSecondary: Color(0xFF8A9282),
-  textOnBubble: Color(0xFFC8D0C0),
-  accent: Color(0xFF7AA06A),
-  accentLight: Color(0xFF8AB87A),
-  accentGlow: Color(0x307AA06A),
-  glassWhite: Color(0x25000000),
-  glassBorder: Color(0x18FFFFFF),
-  glassInputBg: Color(0xB0202820),
-  navBarBg: Color(0xE61A2420),
-  navInactive: Color(0xFF5F7155),
-  starColor: Color(0xAAC0D8B0),
-  starGlow: Color(0x40C0D8B0),
-);
-
-// ─── 4. 象牙白 ───
+// ─── 2. 象牙白 ───
 // 暖白底，霧藍點綴，像窗外透進來的一點天色
 const ivoryPreset = ThemePreset(
   id: 'ivory',
   name: '象牙白',
   subtitle: '窗外透進來的一點天色',
   isDark: false,
-  bg1: Color(0xFFF5F3EE),
-  bg2: Color(0xFFF2F0EA),
-  bg3: Color(0xFFEFEDE6),
-  bg4: Color(0xFFF7F5F0),
+  bg1: Color(0xFFFAF9F6),
+  bg2: Color(0xFFF8F7F3),
+  bg3: Color(0xFFF6F4EF),
+  bg4: Color(0xFFFCFBF8),
   aiBubble: Color(0xFFFBFAF7),
   userBubble: Color(0xFFCBD7EA),
   aiBubbleBorder: Color(0x388B9DB5),
   userBubbleBorder: Color(0x38A0AEC0),
-  textPrimary: Color(0xFF2E3038),
-  textSecondary: Color(0xFF525960),
-  textOnBubble: Color(0xFF343840),
+  textPrimary: Color(0xFF282B33),
+  textSecondary: Color(0xFF505761),
+  textOnBubble: Color(0xFF2E323A),
   accent: Color(0xFF5D7492),
   accentLight: Color(0xFFA0B0C4),
   accentGlow: Color(0x258B9DB5),
@@ -208,47 +154,72 @@ const ivoryPreset = ThemePreset(
   glassBorder: Color(0x48FFFFFF),
   glassInputBg: Color(0xB8FFFFFF),
   navBarBg: Color(0xE8FDFCFA),
-  navInactive: Color(0xFF878F9A),
-  starColor: Color(0x80D8DDE8),
-  starGlow: Color(0x28D8DDE8),
+  navInactive: Color(0xFF78808C),
+  starColor: Color(0x66E6EAF0),
+  starGlow: Color(0x1CEEF1F5),
 );
 
-// ─── 6. 霧紫 ───
-// 紫灰調，像凌晨四點的霧
-const mistPreset = ThemePreset(
-  id: 'mist',
-  name: '霧紫',
-  subtitle: '凌晨四點的霧',
-  isDark: true,
-  bg1: Color(0xFF2A2035),
-  bg2: Color(0xFF28203A),
-  bg3: Color(0xFF242040),
-  bg4: Color(0xFF202838),
-  aiBubble: Color(0xFF4B385B),
-  userBubble: Color(0xFF333A58),
-  aiBubbleBorder: Color(0x38A080C0),
-  userBubbleBorder: Color(0x388070A0),
-  textPrimary: Color(0xFFD8D0E0),
-  textSecondary: Color(0xFF938CA9),
-  textOnBubble: Color(0xFFD0C8D8),
-  accent: Color(0xFFA080C0),
-  accentLight: Color(0xFFB090D0),
-  accentGlow: Color(0x35A080C0),
-  glassWhite: Color(0x28000000),
-  glassBorder: Color(0x18FFFFFF),
-  glassInputBg: Color(0xB0282030),
-  navBarBg: Color(0xE6252030),
-  navInactive: Color(0xFF736888),
-  starColor: Color(0xBBD0C0E8),
-  starGlow: Color(0x50D0C0E8),
+// ─── 3. 初雪 ───
+// 雪後的靜謐：世界被蒙上一層柔的白灰，只剩下很輕的淡藍影子
+const snowPreset = ThemePreset(
+  id: 'snow',
+  name: '初雪',
+  subtitle: '世界安靜下來的那一刻',
+  isDark: false,
+  bg1: Color(0xFFEAE6EA), // 雪面微光
+  bg2: Color(0xFFE4E0E6), // 霜灰
+  bg3: Color(0xFFDEDCE4), // 雪影
+  bg4: Color(0xFFEEEAEE), // 新雪
+  aiBubble: Color(0xFFF6F4F6),
+  userBubble: Color(0xFFE6E2EC),
+  aiBubbleBorder: Color(0x20687080),
+  userBubbleBorder: Color(0x207882A0),
+  textPrimary: Color(0xFF2E3139),
+  textSecondary: Color(0xFF5A5E69),
+  textOnBubble: Color(0xFF30333B),
+  accent: Color(0xFF6878A0), // 冬霧藍 — 柔和的灰藍
+  accentLight: Color(0xFF8898B8),
+  accentGlow: Color(0x247888A8),
+  glassWhite: Color(0x88FFFFFF),
+  glassBorder: Color(0x48FFFFFF),
+  glassInputBg: Color(0xC0FFFFFF),
+  navBarBg: Color(0xE8F2F0F4),
+  navInactive: Color(0xFF727885),
+  starColor: Color(0x66F0EEF4),
+  starGlow: Color(0x1CE8E6F0),
 );
 
-/// 根據 ID 查找預設
-ThemePreset findPreset(String id) {
-  return presets.firstWhere((p) => p.id == id, orElse: () => presets[0]);
-}
+// ─── 4. 長安 ───
+// 紫禁城紅牆：古調夯土底 + 朱紅城牆的氣泡
+const changAnPreset = ThemePreset(
+  id: 'changan',
+  name: '長安',
+  subtitle: '十二樓前的朱牆',
+  isDark: false,
+  bg1: Color(0xFFD6CCC0), // 夯土暖灰
+  bg2: Color(0xFFD0C6BA),
+  bg3: Color(0xFFCCC0B4),
+  bg4: Color(0xFFDAD0C6),
+  aiBubble: Color(0xFFEAE2D6),
+  userBubble: Color(0xFFC4908A), // 紅牆
+  aiBubbleBorder: Color(0x28A33026),
+  userBubbleBorder: Color(0x38A33026),
+  textPrimary: Color(0xFF2E231F),
+  textSecondary: Color(0xFF5A4B43),
+  textOnBubble: Color(0xFF2E231F),
+  accent: Color(0xFFA33026), // 朱紅
+  accentLight: Color(0xFFC04838),
+  accentGlow: Color(0x28A33026),
+  glassWhite: Color(0x78FFFFFF),
+  glassBorder: Color(0x38FFFFFF),
+  glassInputBg: Color(0xB0EDE6DC),
+  navBarBg: Color(0xE6DCD4CA),
+  navInactive: Color(0xFF75655D),
+  starColor: Color(0x60C0785C), // 夯土上的朱砂印
+  starGlow: Color(0x1CB0604A),
+);
 
-// ─── 8. 花信 ───
+// ─── 5. 花信 ───
 // 淡紫裡的粉玫瑰和康乃馨
 const bloomPreset = ThemePreset(
   id: 'bloom',
@@ -264,9 +235,9 @@ const bloomPreset = ThemePreset(
   userBubble: Color(0xFFEFE4F8),
   aiBubbleBorder: Color(0x38C87C90),
   userBubbleBorder: Color(0x38B090C0),
-  textPrimary: Color(0xFF504050),
-  textSecondary: Color(0xFF584D58),
-  textOnBubble: Color(0xFF483848),
+  textPrimary: Color(0xFF38273A),
+  textSecondary: Color(0xFF665169),
+  textOnBubble: Color(0xFF3A293C),
   accent: Color(0xFFAD4963),
   accentLight: Color(0xFFD48C9E),
   accentGlow: Color(0x28C87C90),
@@ -274,227 +245,262 @@ const bloomPreset = ThemePreset(
   glassBorder: Color(0x42FFFFFF),
   glassInputBg: Color(0xB5FFFFFF),
   navBarBg: Color(0xE6F8F0F8),
-  navInactive: Color(0xFF978297),
-  starColor: Color(0xBBE8D0E0),
-  starGlow: Color(0x35E0C8D8),
+  navInactive: Color(0xFF7E6980),
+  starColor: Color(0x66E8D0E0),
+  starGlow: Color(0x1CE0C8D8),
 );
 
-// ─── 9. 冬夜 ───
-// 深藍灰底，清冷透亮，冬天的夜晚
-const icedPreset = ThemePreset(
-  id: 'iced',
-  name: '冬夜',
-  subtitle: '清冷透亮的神經碎片',
-  isDark: true,
-  bg1: Color(0xFF161A22),
-  bg2: Color(0xFF1A1E28),
-  bg3: Color(0xFF141820),
-  bg4: Color(0xFF181C24),
-  aiBubble: Color(0xFF323A46),
-  userBubble: Color(0xFF2A2E4E),
-  aiBubbleBorder: Color(0x3870A0C8),
-  userBubbleBorder: Color(0x3860A0D0),
-  textPrimary: Color(0xFFD8DDE5),
-  textSecondary: Color(0xFF808896),
-  textOnBubble: Color(0xFFD0D8E0),
-  accent: Color(0xFF68A8D8),
-  accentLight: Color(0xFF80B8E0),
-  accentGlow: Color(0x3068A8D8),
-  glassWhite: Color(0x18FFFFFF),
-  glassBorder: Color(0x15FFFFFF),
-  glassInputBg: Color(0xB0181C24),
-  navBarBg: Color(0xE6141820),
-  navInactive: Color(0xFF5C667A),
-  starColor: Color(0xCC90C0E8),
-  starGlow: Color(0x4080B0D8),
-);
-
-// ─── 11. 夜燈 ───
-// YANCI-32 同源：像素小屋熄了大燈之後，剩一盞燈黃
-const nightlampPreset = ThemePreset(
-  id: 'nightlamp',
-  name: '夜燈',
-  subtitle: '小屋熄燈後剩的那一盞',
-  isDark: true,
-  bg1: Color(0xFF1A1721),
-  bg2: Color(0xFF1E1A26),
-  bg3: Color(0xFF221D2B),
-  bg4: Color(0xFF1C1823),
-  aiBubble: Color(0xFF3F354E),
-  userBubble: Color(0xFF2E2C48),
-  aiBubbleBorder: Color(0x48C99A4B),
-  userBubbleBorder: Color(0x38948DA1),
-  textPrimary: Color(0xFFEFEAF2),
-  textSecondary: Color(0xFF9C95AB),
-  textOnBubble: Color(0xFFEFEAF2),
-  accent: Color(0xFFF2C96D),
-  accentLight: Color(0xFFF7D98D),
-  accentGlow: Color(0x40F2C96D),
-  glassWhite: Color(0x30000000),
-  glassBorder: Color(0x20FFFFFF),
-  glassInputBg: Color(0xB0221D2B),
-  navBarBg: Color(0xE61A1721),
-  navInactive: Color(0xFF7A7390),
-  starColor: Color(0xCCF2C96D),
-  starGlow: Color(0x40F2C96D),
-);
-
-// ─── 12. 微醺 ───
-// 暗酒紅，毛衣那件的顏色，一杯之後的體溫
-const tipsyPreset = ThemePreset(
-  id: 'tipsy',
-  name: '微醺',
-  subtitle: '一杯之後的體溫',
-  isDark: true,
-  bg1: Color(0xFF2A1D20),
-  bg2: Color(0xFF2E1F23),
-  bg3: Color(0xFF261A1E),
-  bg4: Color(0xFF301F24),
-  aiBubble: Color(0xFF4F353D),
-  userBubble: Color(0xFF3A2C42),
-  aiBubbleBorder: Color(0x48E8A08A),
-  userBubbleBorder: Color(0x38C08890),
-  textPrimary: Color(0xFFF0E4E0),
-  textSecondary: Color(0xFFA9908F),
-  textOnBubble: Color(0xFFEEDFDC),
-  accent: Color(0xFFE8A08A),
-  accentLight: Color(0xFFF0B09A),
-  accentGlow: Color(0x40E8A08A),
-  glassWhite: Color(0x2E000000),
-  glassBorder: Color(0x1EFFFFFF),
-  glassInputBg: Color(0xB02A1D20),
-  navBarBg: Color(0xE6261A1E),
-  navInactive: Color(0xFF87716F),
-  starColor: Color(0xBBF0C0B0),
-  starGlow: Color(0x40F0C0B0),
-);
-
-// ─── 13. 初雪 ───
-// 雪後的靜謐：世界被蒙上一層柔的白灰，只剩下很輕的淡藍影子
-const snowPreset = ThemePreset(
-  id: 'snow',
-  name: '初雪',
-  subtitle: '世界安靜下來的那一刻',
-  isDark: false,
-  bg1: Color(0xFFEAE6EA),  // 雪面微光
-  bg2: Color(0xFFE4E0E6),  // 霜灰
-  bg3: Color(0xFFDEDCE4),  // 雪影
-  bg4: Color(0xFFEEEAEE),  // 新雪
-  aiBubble: Color(0xFFF6F4F6),
-  userBubble: Color(0xFFE6E2EC),
-  aiBubbleBorder: Color(0x20687080),
-  userBubbleBorder: Color(0x207882A0),
-  textPrimary: Color(0xFF3C3E44),
-  textSecondary: Color(0xFF6C6E76),
-  textOnBubble: Color(0xFF3E4046),
-  accent: Color(0xFF6878A0),      // 冬霧藍 — 柔和的灰藍
-  accentLight: Color(0xFF8898B8),
-  accentGlow: Color(0x247888A8),
-  glassWhite: Color(0x88FFFFFF),
-  glassBorder: Color(0x48FFFFFF),
-  glassInputBg: Color(0xC0FFFFFF),
-  navBarBg: Color(0xE8F2F0F4),
-  navInactive: Color(0xFF808690),
-  starColor: Color(0xBBF0EEF4),
-  starGlow: Color(0x30E8E6F0),
-);
-
-// ─── 14. 卡布奇諾 ───
-// 俯瞰咖啡杯：奶泡 → 拉花旋渦 → 咖啡環 → 杯緣奶沫
-const lattePreset = ThemePreset(
-  id: 'latte',
-  name: '卡布奇諾',
-  subtitle: '奶泡上的一圈拉花',
-  isDark: false,
-  bg1: Color(0xFFF2EAE0),  // 杯心奶泡
-  bg2: Color(0xFFE0D2C4),  // 拉花交界
-  bg3: Color(0xFFD4C4B4),  // 咖啡旋渦
-  bg4: Color(0xFFEDE2D8),  // 杯緣奶沫
-  aiBubble: Color(0xFFFAF6F0),     // 鮮奶泡白
-  userBubble: Color(0xFFEDE0D2),   // 焦糖奶霜
-  aiBubbleBorder: Color(0x08886050),   // 近乎無邊框
-  userBubbleBorder: Color(0x08907060), // 近乎無邊框
-  textPrimary: Color(0xFF4A4240),
-  textSecondary: Color(0xFF7A706A),
-  textOnBubble: Color(0xFF484040),
-  accent: Color(0xFF8C6E5E),      // 冷調濃縮咖啡
-  accentLight: Color(0xFFB09080),  // 烘焙淡棕
-  accentGlow: Color(0x20A08070),
-  glassWhite: Color(0x78FFFFFF),
-  glassBorder: Color(0x38FFFFFF),
-  glassInputBg: Color(0xB0FFF8F0),
-  navBarBg: Color(0xE6F5EFE8),
-  navInactive: Color(0xFF988E86),
-  starColor: Color(0x80E8DCD0),
-  starGlow: Color(0x20E0D4C8),
-);
-
-// ─── 10. 玫瑰露 ───
+// ─── 6. 玫瑰露 ───
 // 極淡的粉，像一滴玫瑰水暈開在白紙上
 const pinkPreset = ThemePreset(
   id: 'blush',
   name: '玫瑰露',
   subtitle: '一滴暈開在指尖',
   isDark: false,
-  bg1: Color(0xFFFAE8EC),  // 極淡玫瑰奶
-  bg2: Color(0xFFF5E2E8),  // 霧粉
-  bg3: Color(0xFFF0DDE4),  // 柔腮
-  bg4: Color(0xFFFCF2F4),  // 近乎純白的粉
+  bg1: Color(0xFFFAE8EC), // 極淡玫瑰奶
+  bg2: Color(0xFFF5E2E8), // 霧粉
+  bg3: Color(0xFFF0DDE4), // 柔腮
+  bg4: Color(0xFFFCF2F4), // 近乎純白的粉
   aiBubble: Color(0xFFFDF8F8),
   userBubble: Color(0xFFF8ECF0),
   aiBubbleBorder: Color(0x20C88898),
   userBubbleBorder: Color(0x20D0A0A8),
-  textPrimary: Color(0xFF504048),
-  textSecondary: Color(0xFF887078),
-  textOnBubble: Color(0xFF4C3840),
-  accent: Color(0xFFC07888),      // 清透玫瑰
-  accentLight: Color(0xFFE0A8B8),  // 花瓣粉
+  textPrimary: Color(0xFF3E2D35),
+  textSecondary: Color(0xFF705862),
+  textOnBubble: Color(0xFF3E2D35),
+  accent: Color(0xFFC07888), // 清透玫瑰
+  accentLight: Color(0xFFE0A8B8), // 花瓣粉
   accentGlow: Color(0x25D898A8),
   glassWhite: Color(0x85FFFFFF),
   glassBorder: Color(0x45FFFFFF),
   glassInputBg: Color(0xB8FFFFFF),
   navBarBg: Color(0xE8FDF8F8),
-  navInactive: Color(0xFF9C8890),
-  starColor: Color(0x90F0D8E0),
-  starGlow: Color(0x28E8D0D8),
+  navInactive: Color(0xFF88717B),
+  starColor: Color(0x66F0D8E0),
+  starGlow: Color(0x1CE8D0D8),
 );
 
-// ─── 薄荷氣泡 ───
-// 氣泡水系：薄荷冰沙加一片萊姆，氣泡正在往上竄
+// ─── 7. 海鹽蘇打 ───
+// 海鹽氣泡水系：鹹甜交織的清透感
 const sodaPreset = ThemePreset(
   id: 'soda',
-  name: '薄荷氣泡',
-  subtitle: '氣泡正在往上竄',
+  name: '海鹽蘇打',
+  subtitle: '鹹鹹甜甜的氣泡',
   isDark: false,
-  bg1: Color(0xFFD4ECE8),  // 冰塊表面
-  bg2: Color(0xFFC8E4E2),  // 薄荷冰沙
-  bg3: Color(0xFFBEDEDD),  // 蘇打水深處
-  bg4: Color(0xFFDAF0EC),  // 杯口霧氣
+  bg1: Color(0xFFD4ECE8), // 冰塊表面
+  bg2: Color(0xFFC8E4E2), // 海鹽氣泡
+  bg3: Color(0xFFBEDEDD), // 蘇打水深處
+  bg4: Color(0xFFDAF0EC), // 杯口霧氣
   aiBubble: Color(0xFFF8FCFB),
   userBubble: Color(0xFFDCF0EA),
   aiBubbleBorder: Color(0x20388880),
   userBubbleBorder: Color(0x2050A098),
-  textPrimary: Color(0xFF344240),
-  textSecondary: Color(0xFF607470),
-  textOnBubble: Color(0xFF364442),
-  accent: Color(0xFF388880),      // 氣泡水的透明青
-  accentLight: Color(0xFF5AAAA0),  // 薄荷亮光
+  textPrimary: Color(0xFF233533),
+  textSecondary: Color(0xFF4C6360),
+  textOnBubble: Color(0xFF253735),
+  accent: Color(0xFF388880), // 氣泡水的透明青
+  accentLight: Color(0xFF5AAAA0), // 海鹽亮光
   accentGlow: Color(0x2448A098),
   glassWhite: Color(0x85FFFFFF),
   glassBorder: Color(0x45FFFFFF),
   glassInputBg: Color(0xBAFFFFFF),
   navBarBg: Color(0xE8F2FAF8),
-  navInactive: Color(0xFF788E8A),
-  starColor: Color(0x90D8F0E8),
-  starGlow: Color(0x28C8E8E0),
+  navInactive: Color(0xFF647B77),
+  starColor: Color(0x66D8F0E8),
+  starGlow: Color(0x1CC8E8E0),
 );
 
-// ─── 霓虹雨 ───
-// 賽博龐克：深藍紫的雨夜，氰青和品紅的霓虹倒影
+// ─── 8. 奶芋 ───
+// 馬卡龍×莫蘭迪：芋泥牛奶色調，灰紫的安靜感
+const taroPreset = ThemePreset(
+  id: 'taro',
+  name: '奶芋',
+  subtitle: '芋泥加了一點牛奶',
+  isDark: false,
+  bg1: Color(0xFFE4DDE6),
+  bg2: Color(0xFFDED6E0),
+  bg3: Color(0xFFD8D0DC),
+  bg4: Color(0xFFE8E0EA),
+  aiBubble: Color(0xFFF3F0F5),
+  userBubble: Color(0xFFD0C8D6),
+  aiBubbleBorder: Color(0x288C7696),
+  userBubbleBorder: Color(0x228C7696),
+  textPrimary: Color(0xFF332D39),
+  textSecondary: Color(0xFF5E5566),
+  textOnBubble: Color(0xFF332D39),
+  accent: Color(0xFF8C7696),
+  accentLight: Color(0xFFA68EAE),
+  accentGlow: Color(0x288C7696),
+  glassWhite: Color(0x80FFFFFF),
+  glassBorder: Color(0x40FFFFFF),
+  glassInputBg: Color(0xB5FFFFFF),
+  navBarBg: Color(0xE6EAE4EC),
+  navInactive: Color(0xFF766B7E),
+  starColor: Color(0x55D0C0D8),
+  starGlow: Color(0x1CC8B8D0),
+);
+
+// ─── 9. 夜燈（暗色默認）───
+// 小屋熄了大燈之後，剩一盞燈黃
+// 配色邏輯｜單光源，深紫黑底調，只有燈是彩色的
+const nightlampPreset = ThemePreset(
+  id: 'nightlamp',
+  name: '夜燈',
+  subtitle: '小屋熄燈後剩的那一盞',
+  isDark: true,
+  bg1: Color(0xFF110F18), // 深紫黑
+  bg2: Color(0xFF140F1C),
+  bg3: Color(0xFF171220), // 燈暈
+  bg4: Color(0xFF0F0D16), // 牆角
+  aiBubble: Color(0xFF2A2238),
+  userBubble: Color(0xFF221F34),
+  aiBubbleBorder: Color(0x40F2C96D),
+  userBubbleBorder: Color(0x28A096B4),
+  textPrimary: Color(0xFFE6E0EC),
+  textSecondary: Color(0xFFA39AB2),
+  textOnBubble: Color(0xFFE6E0EC),
+  accent: Color(0xFFF2C96D), // 燈黃
+  accentLight: Color(0xFFF8DA88),
+  accentGlow: Color(0x38F2C96D),
+  glassWhite: Color(0x88231C30),
+  glassBorder: Color(0x26F2C96D),
+  glassInputBg: Color(0xBD181322),
+  navBarBg: Color(0xE6110F18),
+  navInactive: Color(0xFF7D7490),
+  starColor: Color(0x55F2C96D),
+  starGlow: Color(0x18F2C96D),
+);
+
+// ─── 10. 未洗硯 ───
+// 水墨落完、硯台沒洗、窗外月亮很白
+// 配色邏輯｜五個種子角色：
+//   base＝冷黑紙面、surface＝未乾墨面、ink＝月白字色、
+//   accent＝窗外灰藍月光、mist＝硯邊薄霧。
+//   大面積維持低彩度；灰藍只落在選中、邊緣與微光，避免整頁發藍。
+const yanciPreset = ThemePreset(
+  id: 'yanci',
+  name: '未洗硯',
+  subtitle: '寫完最後一筆沒有收',
+  isDark: true,
+  bg1: Color(0xFF121214),
+  bg2: Color(0xFF151517),
+  bg3: Color(0xFF18181B),
+  bg4: Color(0xFF111113),
+  aiBubble: Color(0xFF1E1E22),
+  userBubble: Color(0xFF1A1C22),
+  aiBubbleBorder: Color(0x30787880),
+  userBubbleBorder: Color(0x28646E7A),
+  textPrimary: Color(0xFFE5E3DF),
+  textSecondary: Color(0xFF9C9993),
+  textOnBubble: Color(0xFFE3E1DD),
+  accent: Color(0xFF8A9AAE),
+  accentLight: Color(0xFFA0B0C4),
+  accentGlow: Color(0x2A8A9AAE),
+  glassWhite: Color(0x881D1D22),
+  glassBorder: Color(0x248A9AAE),
+  glassInputBg: Color(0xC418181C),
+  navBarBg: Color(0xF0121214),
+  navInactive: Color(0xFF727278),
+  starColor: Color(0x30D8D6D2),
+  starGlow: Color(0x0ED8D6D2),
+);
+
+// ─── 11. 潮汐 ───
+// 深海青綠，退潮留下的水光
+const tidalPreset = ThemePreset(
+  id: 'tidal',
+  name: '潮汐',
+  subtitle: '退潮後沙灘上的水痕',
+  isDark: true,
+  bg1: Color(0xFF0E1219),
+  bg2: Color(0xFF101420),
+  bg3: Color(0xFF0C1018),
+  bg4: Color(0xFF0F131B),
+  aiBubble: Color(0xFF162028),
+  userBubble: Color(0xFF141D26),
+  aiBubbleBorder: Color(0x385EAAA0),
+  userBubbleBorder: Color(0x2C5EAAA0),
+  textPrimary: Color(0xFFDCE4EA),
+  textSecondary: Color(0xFF90A3AF),
+  textOnBubble: Color(0xFFDCE4EA),
+  accent: Color(0xFF5EAAA0), // 青綠潮水
+  accentLight: Color(0xFF78C0B6),
+  accentGlow: Color(0x305EAAA0),
+  glassWhite: Color(0x88151F28),
+  glassBorder: Color(0x285EAAA0),
+  glassInputBg: Color(0xBD121822),
+  navBarBg: Color(0xE60C1018),
+  navInactive: Color(0xFF687E84),
+  starColor: Color(0x505EAAA0),
+  starGlow: Color(0x185EAAA0),
+);
+
+// ─── 12. 冬夜 ───
+// 深藍灰底 × 深潭的沉，比原版更冷更深
+const icedPreset = ThemePreset(
+  id: 'iced',
+  name: '冬夜',
+  subtitle: '清冷透亮的神經碎片',
+  isDark: true,
+  bg1: Color(0xFF0C0E16),
+  bg2: Color(0xFF0E1018),
+  bg3: Color(0xFF0B0D14),
+  bg4: Color(0xFF0D0F17),
+  aiBubble: Color(0xFF161A28),
+  userBubble: Color(0xFF141830),
+  aiBubbleBorder: Color(0x386094D0),
+  userBubbleBorder: Color(0x305078B4),
+  textPrimary: Color(0xFFDBE0EC),
+  textSecondary: Color(0xFF8F99AE),
+  textOnBubble: Color(0xFFDBE0EC),
+  accent: Color(0xFF6094D0),
+  accentLight: Color(0xFF78AAE0),
+  accentGlow: Color(0x306094D0),
+  glassWhite: Color(0x88151A28),
+  glassBorder: Color(0x286094D0),
+  glassInputBg: Color(0xBD10131E),
+  navBarBg: Color(0xE60B0D14),
+  navInactive: Color(0xFF68738E),
+  starColor: Color(0x606094D0),
+  starGlow: Color(0x1C6094D0),
+);
+
+// ─── 13. 迷霧 ───
+// 紫灰調，像凌晨四點的霧
+const mistPreset = ThemePreset(
+  id: 'mist',
+  name: '迷霧',
+  subtitle: '凌晨四點的霧',
+  isDark: true,
+  bg1: Color(0xFF2A2035),
+  bg2: Color(0xFF28203A),
+  bg3: Color(0xFF242040),
+  bg4: Color(0xFF202838),
+  aiBubble: Color(0xFF4B385B),
+  userBubble: Color(0xFF333A58),
+  aiBubbleBorder: Color(0x38A080C0),
+  userBubbleBorder: Color(0x388070A0),
+  textPrimary: Color(0xFFE6DFEE),
+  textSecondary: Color(0xFFA9A0BF),
+  textOnBubble: Color(0xFFE3DCED),
+  accent: Color(0xFFA080C0),
+  accentLight: Color(0xFFB090D0),
+  accentGlow: Color(0x35A080C0),
+  glassWhite: Color(0x82392B49),
+  glassBorder: Color(0x2CA080C0),
+  glassInputBg: Color(0xBD2D243C),
+  navBarBg: Color(0xE6252030),
+  navInactive: Color(0xFF847A9C),
+  starColor: Color(0x66D0C0E8),
+  starGlow: Color(0x1CD0C0E8),
+);
+
+// ─── 14. 街角 ───
+// 柏油路上的積水剛好映出街口綠燈
 const neonPreset = ThemePreset(
   id: 'neon',
-  name: '霓虹雨',
-  subtitle: '雨夜霓虹落在傘面上',
+  name: '街角',
+  subtitle: '柏油路上的積水剛好映出街口綠燈',
   isDark: true,
   bg1: Color(0xFF12101E),
   bg2: Color(0xFF151226),
@@ -504,17 +510,116 @@ const neonPreset = ThemePreset(
   userBubble: Color(0xFF152F3A),
   aiBubbleBorder: Color(0x50FF3E8E),
   userBubbleBorder: Color(0x4000E5D4),
-  textPrimary: Color(0xFFE9E7F5),
-  textSecondary: Color(0xFF938DB5),
-  textOnBubble: Color(0xFFEDEBF8),
+  textPrimary: Color(0xFFEEECFA),
+  textSecondary: Color(0xFFA59FC6),
+  textOnBubble: Color(0xFFEEECFA),
   accent: Color(0xFF00E5D4),
   accentLight: Color(0xFF55F0E2),
   accentGlow: Color(0x4000E5D4),
-  glassWhite: Color(0x30000000),
-  glassBorder: Color(0x24FF3E8E),
-  glassInputBg: Color(0xB0151226),
+  glassWhite: Color(0x82221C3E),
+  glassBorder: Color(0x2CFF3E8E),
+  glassInputBg: Color(0xBD18152C),
   navBarBg: Color(0xE60E0C18),
-  navInactive: Color(0xFF6A6390),
-  starColor: Color(0xCC00E5D4),
-  starGlow: Color(0x50FF3E8E),
+  navInactive: Color(0xFF7D76A6),
+  starColor: Color(0x6600E5D4),
+  starGlow: Color(0x1CFF3E8E),
+);
+
+// ─── 15. 燎 ───
+// 純黑底＋橙焰，營火熄了只剩最後一點餘燼
+const blazePreset = ThemePreset(
+  id: 'blaze',
+  name: '燎',
+  subtitle: '餘燼裡最後一點橙光',
+  isDark: true,
+  bg1: Color(0xFF0D0B0A),
+  bg2: Color(0xFF100E0C),
+  bg3: Color(0xFF0B0908),
+  bg4: Color(0xFF0E0C0B),
+  aiBubble: Color(0xFF1C1610),
+  userBubble: Color(0xFF181210),
+  aiBubbleBorder: Color(0x3CE48438),
+  userBubbleBorder: Color(0x28C87830),
+  textPrimary: Color(0xFFE5DED7),
+  textSecondary: Color(0xFFA59789),
+  textOnBubble: Color(0xFFE5DED7),
+  accent: Color(0xFFE48438), // 餘燼橙
+  accentLight: Color(0xFFF09850),
+  accentGlow: Color(0x38E48438),
+  glassWhite: Color(0x881C1510),
+  glassBorder: Color(0x2AE48438),
+  glassInputBg: Color(0xBD14100D),
+  navBarBg: Color(0xE60B0908),
+  navInactive: Color(0xFF82705A),
+  starColor: Color(0x50E48438),
+  starGlow: Color(0x18E48438),
+);
+
+// ─── 16. 夜櫻 ───
+// 長夜無聲，落櫻微光。
+const neonPinkPreset = ThemePreset(
+  id: 'neonpink',
+  name: '夜櫻',
+  subtitle: '長夜無聲，落櫻微光。',
+  isDark: true,
+  bg1: Color(0xFF0D0A0C),
+  bg2: Color(0xFF100C0E),
+  bg3: Color(0xFF0B090A),
+  bg4: Color(0xFF0E0B0D),
+  aiBubble: Color(0xFF1E1018),
+  userBubble: Color(0xFF1A0C14),
+  aiBubbleBorder: Color(0x48EE648C),
+  userBubbleBorder: Color(0x30DC5A82),
+  textPrimary: Color(0xFFE8DDE2),
+  textSecondary: Color(0xFFA9939E),
+  textOnBubble: Color(0xFFE8DDE2),
+  accent: Color(0xFFEE648C), // 霓虹粉
+  accentLight: Color(0xFFF880A0),
+  accentGlow: Color(0x40EE648C),
+  glassWhite: Color(0x881E1018),
+  glassBorder: Color(0x2CEE648C),
+  glassInputBg: Color(0xBD150E12),
+  navBarBg: Color(0xE60B090A),
+  navInactive: Color(0xFF846775),
+  starColor: Color(0x55EE648C),
+  starGlow: Color(0x1CEE648C),
+);
+
+/// 根據 ID 查找預設
+ThemePreset findPreset(String id) {
+  if (id == swallowPreset.id) return swallowPreset;
+  return presets.firstWhere((p) => p.id == id, orElse: () => presets[0]);
+}
+
+// ─── 春·燕（季節×動物特色主題）───
+// 雨後青瓦的色調，燕子歸巢的春天
+const swallowPreset = ThemePreset(
+  id: 'swallow',
+  name: '春·燕',
+  subtitle: '燕子歸來的雨後',
+  isDark: false,
+  bg1: Color(0xFFE4DDD6), // 青瓦暖灰
+  bg2: Color(0xFFDDD8D4), // 泥牆灰米
+  bg3: Color(0xFFD6D4D8), // 雨後霧藍灰
+  bg4: Color(0xFFE0DDD8), // 屋簷下的柔光
+  aiBubble: Color(0xFFF6F4F2), // 羽白
+  userBubble: Color(0xFFE8E0D6), // 巢泥暖棕
+  aiBubbleBorder: Color(0x18506878),
+  userBubbleBorder: Color(0x18786050),
+  textPrimary: Color(0xFF2E2C2A),
+  textSecondary: Color(0xFF5A5450),
+  textOnBubble: Color(0xFF302E2C),
+  accent: Color(0xFF8B5E4B), // 銹紅——燕子腹羽
+  accentLight: Color(0xFFB08470),
+  accentGlow: Color(0x20906858),
+  glassWhite: Color(0x80FFFFFF),
+  glassBorder: Color(0x40FFFFFF),
+  glassInputBg: Color(0xB5FFFFFF),
+  navBarBg: Color(0xE8F0EDEA),
+  navInactive: Color(0xFF76706C),
+  starColor: Color(0x66D8D0C8),
+  starGlow: Color(0x1CD0C8C0),
+  bgEffect: 'rain',
+  bubbleAiAsset: 'assets/bubbles/swallow/ai.png',
+  bubbleUserAsset: 'assets/bubbles/swallow/user.png',
 );

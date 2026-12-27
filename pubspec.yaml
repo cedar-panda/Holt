@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 3.0.0+33
 
 environment:
   sdk: ^3.11.5
@@ -38,20 +38,33 @@ dependencies:
   cupertino_icons: ^1.0.8
   shared_preferences: ^2.5.5
   http: ^1.6.0
+  # 通話常用詞彙：辨識結果按模糊拼音校正成角色常用稱呼。
+  lpinyin: ^2.0.3
   sqflite: ^2.4.2+1
+  sqflite_common_ffi: ^2.4.0
   path: ^1.9.1
+  characters: ^1.4.0
+  archive: ^4.0.9
   flutter_gemma: ^0.16.1
   llamadart: ^0.8.5
   llamadart_llama_cpp_flutter: ^0.0.4
   image_picker: ^1.2.2
   crypto: ^3.0.7
+  cryptography: ^2.9.0
   audioplayers: ^6.7.0
   path_provider: ^2.1.5
   flutter_markdown: ^0.7.7+1
+  flutter_widget_from_html_core: ^0.17.2
+  flutter_inappwebview: ^6.1.5
   url_launcher: ^6.3.2
   app_links: ^6.4.1
+  qr: 4.0.0
+  mobile_scanner: ^7.5.0
   background_downloader: ^9.5.4
   speech_to_text: ^7.4.0
+  # 通話中文輸入：本機 Sherpa-ONNX 流式 ASR
+  sherpa_onnx: ^1.13.5
+  record: ^6.2.1
   flutter_secure_storage: ^10.3.1
   image: ^4.9.1
   file_picker: ^9.0.0
@@ -59,6 +72,8 @@ dependencies:
   workmanager: ^0.9.0
   # 前台服務保活：鎖屏後 Doze 會漂移 WorkManager，常駐通知是唯一穩的腿
   flutter_foreground_task: ^8.17.0
+  # Android 回覆完成通知；iOS 沿用原生 ReplyBackgroundBridge，避免 delegate 衝突。
+  flutter_local_notifications: ^22.3.3
   # 像素小屋遊戲引擎
   flame: ^1.37.0
   # 通話音頻引擎：低延遲播放 + 實時波形/FFT（聲波動畫真振幅）
@@ -66,10 +81,11 @@ dependencies:
   gal: ^2.3.2
   share_plus: ^12.0.2
   uuid: ^4.5.3
+  # 雨絲跟著手機傾斜：只讀加速度計（重力方向），僅 Android／iOS。
+  sensors_plus: ^7.1.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  sqflite_common_ffi: ^2.4.0
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -77,6 +93,13 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+dependency_overrides:
+  # iOS 通話收音會整個閃退（套件自己的線程競態），上游未修。改了什麼、
+  # 何時可以拿掉見該資料夾的 HOLT_PATCH.md。
+  speech_to_text:
+    path: third_party/speech_to_text
 
 hooks:
   user_defines:
@@ -94,13 +117,20 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
+    - pubspec.yaml # 授權頁從這裡讀版本號
     - LICENSE
     - assets/images/
     - assets/audio/
+    - assets/bubbles/swallow/
+    - assets/asr_zh/
     - THIRD_PARTY_NOTICES.md
     - PRIVACY.md
     - third_party/licenses/lora/OFL.txt
     - third_party/licenses/lxgw-wenkai-tc/OFL.txt
+    - third_party/licenses/cormorant-garamond/OFL.txt
+    - third_party/licenses/dancing-script/OFL.txt
+    - third_party/licenses/asr_zh/Apache-2.0.txt
+    - third_party/licenses/flutter_inappwebview/NOTICE.txt
     - third_party/licenses/android/
     - third_party/licenses/native/
     - third_party/licenses/native/flutter_soloud/
@@ -142,8 +172,11 @@ flutter:
     - family: Lora
       fonts:
         - asset: assets/fonts/Lora-Regular.ttf
+    - family: Cormorant Garamond
+      fonts:
+        - asset: assets/fonts/CormorantGaramond-Regular.ttf
 
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/app_icon.png"
+  image_path: "assets/icon/app_icon.png"

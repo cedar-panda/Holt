@@ -1,10 +1,12 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import '../theme/app_theme.dart';
 import '../services/locale_strings.dart';
+import 'selection_handles.dart';
+import '../theme/holt_page_transitions.dart';
 
 class PixelArtEditor extends StatefulWidget {
   final int gridSize;
@@ -127,7 +129,7 @@ class _PixelArtEditorState extends State<PixelArtEditor> {
     }
 
     final pngData = img.encodePng(image);
-    final directory = await getApplicationDocumentsDirectory();
+    final directory = await getTemporaryDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final file = File('${directory.path}/pixel_art_$timestamp.png');
     await file.writeAsBytes(pngData);
@@ -304,7 +306,7 @@ class _PixelArtEditorState extends State<PixelArtEditor> {
 
   void _showExportDialog() {
     final code = _exportNumericCode();
-    showDialog(
+    showHoltDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E1E1E),
@@ -332,6 +334,7 @@ class _PixelArtEditorState extends State<PixelArtEditor> {
                   color: YanciTheme.accent,
                   fontFamily: 'monospace',
                 ),
+                selectionControls: steadySelectionControls,
               ),
             ),
           ],
@@ -348,7 +351,7 @@ class _PixelArtEditorState extends State<PixelArtEditor> {
 
   void _showImportDialog() {
     final controller = TextEditingController();
-    showDialog(
+    showHoltDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E1E1E),

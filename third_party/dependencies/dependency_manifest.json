@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-07-11T01:32:13Z",
+  "generated_at_utc": "2026-12-23T18:05:30Z",
   "scope": {
     "source_tree": "All packages resolved in pubspec.lock, including dev and non-Android platform transitive packages",
     "binary_release": "Android only; Maven/native snapshots must be regenerated from the final release build"
   },
   "inputs": {
-    "pubspec_yaml_sha256": "3e34d3c0db9fa0cd6d0410ef885b843a00bda286e557df7d8bc750251f2d253e",
-    "pubspec_lock_sha256": "c28911a4248eaea5782d69a224e55890c4aedba63233cb822ad114f940bea806",
-    "package_config_sha256": "9b1c62fb92d7600b7f19d7e9e00b1e1b2005bb5fa1004e9d45c6be4697bce439",
-    "android_maven_report_sha256": "67e582fb35b83ea8ab087841130dde52fb0ff02d3e9349352436c245a4f9c90f"
+    "pubspec_yaml_sha256": "a3278576451cdf7346fb16ecfdc27cf735f873b2e11e77055e7c480e4d98e6b9",
+    "pubspec_lock_sha256": "67e35745f87fce098ebd7eaf4586793985d8e1f1a700b07839be886016c9d297",
+    "package_config_sha256": "96bab64985768e754cb9eb54d8f391cc91a2adaada661ae96713e39833b526d6",
+    "android_maven_report_sha256": "bbb068f1d808601cf57b8b24f1f4166496e26139c328ebd2e8b8a0710af803ff"
   },
   "flutter": {
     "frameworkVersion": "3.44.2",
@@ -26,11 +26,11 @@
     "flutterVersion": "3.44.2"
   },
   "counts": {
-    "dart_flutter_packages": 148,
-    "android_maven_components": 140,
+    "dart_flutter_packages": 194,
+    "android_maven_components": 143,
     "native_component_groups": 6,
     "unresolved_dart_flutter_licenses": 0,
-    "unresolved_android_maven_declarations": 0,
+    "unresolved_android_maven_declarations": 23,
     "blocked_or_unresolved_native_groups": 0
   },
   "packages": [
@@ -141,7 +141,7 @@
     {
       "name": "archive",
       "version": "4.0.9",
-      "dependency": "transitive",
+      "dependency": "direct main",
       "source": "hosted",
       "source_links": {
         "package_page": "https://pub.dev/packages/archive/versions/4.0.9",
@@ -460,7 +460,7 @@
     {
       "name": "characters",
       "version": "1.4.1",
-      "dependency": "transitive",
+      "dependency": "direct main",
       "source": "hosted",
       "source_links": {
         "package_page": "https://pub.dev/packages/characters/versions/1.4.1",
@@ -479,6 +479,58 @@
             "path": "third_party/licenses/dart/characters-1.4.1/LICENSE",
             "sha256": "0371d1da6a57fb791db29d29b95333429205f51f3cb2eb3a0c12d91838a38744",
             "copied_from": "$PUB_CACHE/hosted/pub.dev/characters-1.4.1/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "checked_yaml",
+      "version": "2.0.4",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/checked_yaml/versions/2.0.4",
+        "license_page": "https://pub.dev/packages/checked_yaml/versions/2.0.4/license",
+        "archive": "https://pub.dev/api/archives/checked_yaml-2.0.4.tar.gz"
+      },
+      "hosted_sha256": "959525d3162f249993882720d52b7e0c833978df229be20702b33d48d91de70f",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/checked_yaml-2.0.4/LICENSE",
+            "sha256": "4771d808721f4d5f02318ab857c92f5a5dce87b14ae1c3770fe21ca7fd4a9280",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/checked_yaml-2.0.4/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "cli_util",
+      "version": "0.4.2",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/cli_util/versions/0.4.2",
+        "license_page": "https://pub.dev/packages/cli_util/versions/0.4.2/license",
+        "archive": "https://pub.dev/api/archives/cli_util-0.4.2.tar.gz"
+      },
+      "hosted_sha256": "ff6785f7e9e3c38ac98b2fb035701789de90154024a75b6cb926445e83197d1c",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/cli_util-0.4.2/LICENSE",
+            "sha256": "ff15faa32a2e638107b7789592b14426162a75ba620044ee2340a20ec6ce5e73",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/cli_util-0.4.2/LICENSE"
           }
         ]
       }
@@ -614,6 +666,58 @@
       }
     },
     {
+      "name": "cryptography",
+      "version": "2.9.0",
+      "dependency": "direct main",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/cryptography/versions/2.9.0",
+        "license_page": "https://pub.dev/packages/cryptography/versions/2.9.0/license",
+        "archive": "https://pub.dev/api/archives/cryptography-2.9.0.tar.gz"
+      },
+      "hosted_sha256": "3eda3029d34ec9095a27a198ac9785630fe525c0eb6a49f3d575272f8e792ef0",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/cryptography-2.9.0/LICENSE",
+            "sha256": "59899c6091b540582ed617e8eeaac4919dc985ccfc35459ee9752b699be5205b",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/cryptography-2.9.0/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "csslib",
+      "version": "1.0.2",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/csslib/versions/1.0.2",
+        "license_page": "https://pub.dev/packages/csslib/versions/1.0.2/license",
+        "archive": "https://pub.dev/api/archives/csslib-1.0.2.tar.gz"
+      },
+      "hosted_sha256": "09bad715f418841f976c77db72d5398dc1253c21fb9c0c7f0b0b985860b2d58e",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/csslib-1.0.2/LICENSE",
+            "sha256": "dfb09c74e29386cd3e2719f32d4995d59526179753931d31840757c77fbf2791",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/csslib-1.0.2/LICENSE"
+          }
+        ]
+      }
+    },
+    {
       "name": "cupertino_icons",
       "version": "1.0.9",
       "dependency": "direct main",
@@ -661,6 +765,32 @@
             "path": "third_party/licenses/dart/dart_sentencepiece_tokenizer-1.3.2/LICENSE",
             "sha256": "b128361743a06ca90fe7f29489319f79a7702609b2e4a8766bc5904c4aa1cb62",
             "copied_from": "$PUB_CACHE/hosted/pub.dev/dart_sentencepiece_tokenizer-1.3.2/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dbus",
+      "version": "0.8.0",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/dbus/versions/0.8.0",
+        "license_page": "https://pub.dev/packages/dbus/versions/0.8.0/license",
+        "archive": "https://pub.dev/api/archives/dbus-0.8.0.tar.gz"
+      },
+      "hosted_sha256": "f7db8504e715b835f5ebe5fe74604ccd961d504c73389a5d8e81bafc2e2f3612",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "MPL-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/dbus-0.8.0/LICENSE",
+            "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/dbus-0.8.0/LICENSE"
           }
         ]
       }
@@ -972,6 +1102,32 @@
       }
     },
     {
+      "name": "flutter_foreground_task",
+      "version": "8.17.0",
+      "dependency": "direct main",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_foreground_task/versions/8.17.0",
+        "license_page": "https://pub.dev/packages/flutter_foreground_task/versions/8.17.0/license",
+        "archive": "https://pub.dev/api/archives/flutter_foreground_task-8.17.0.tar.gz"
+      },
+      "hosted_sha256": "206017ee1bf864f34b8d7bce664a172717caa21af8da23f55866470dfe316644",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "MIT"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_foreground_task-8.17.0/LICENSE",
+            "sha256": "2737ee5e5aa30df6d67f8b046a80d5d16923d37e846f5e2a38b22b756b2244bc",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_foreground_task-8.17.0/LICENSE"
+          }
+        ]
+      }
+    },
+    {
       "name": "flutter_gemma",
       "version": "0.16.5",
       "dependency": "direct main",
@@ -998,6 +1154,240 @@
       }
     },
     {
+      "name": "flutter_inappwebview",
+      "version": "6.1.5",
+      "dependency": "direct main",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_inappwebview/versions/6.1.5",
+        "license_page": "https://pub.dev/packages/flutter_inappwebview/versions/6.1.5/license",
+        "archive": "https://pub.dev/api/archives/flutter_inappwebview-6.1.5.tar.gz"
+      },
+      "hosted_sha256": "80092d13d3e29b6227e25b67973c67c7210bd5e35c4b747ca908e31eb71a46d5",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_inappwebview-6.1.5/LICENSE",
+            "sha256": "23d164b37c82a2c2e1061bbc367c609f718951ddb70de7e0ac5fe9058c91844a",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_inappwebview-6.1.5/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "flutter_inappwebview_android",
+      "version": "1.1.3",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_inappwebview_android/versions/1.1.3",
+        "license_page": "https://pub.dev/packages/flutter_inappwebview_android/versions/1.1.3/license",
+        "archive": "https://pub.dev/api/archives/flutter_inappwebview_android-1.1.3.tar.gz"
+      },
+      "hosted_sha256": "62557c15a5c2db5d195cb3892aab74fcaec266d7b86d59a6f0027abd672cddba",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_inappwebview_android-1.1.3/LICENSE",
+            "sha256": "23d164b37c82a2c2e1061bbc367c609f718951ddb70de7e0ac5fe9058c91844a",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_inappwebview_android-1.1.3/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "flutter_inappwebview_internal_annotations",
+      "version": "1.3.0",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_inappwebview_internal_annotations/versions/1.3.0",
+        "license_page": "https://pub.dev/packages/flutter_inappwebview_internal_annotations/versions/1.3.0/license",
+        "archive": "https://pub.dev/api/archives/flutter_inappwebview_internal_annotations-1.3.0.tar.gz"
+      },
+      "hosted_sha256": "e30fba942e3debea7b7e6cdd4f0f59ce89dd403a9865193e3221293b6d1544c6",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_inappwebview_internal_annotations-1.3.0/LICENSE",
+            "sha256": "23d164b37c82a2c2e1061bbc367c609f718951ddb70de7e0ac5fe9058c91844a",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_inappwebview_internal_annotations-1.3.0/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "flutter_inappwebview_ios",
+      "version": "1.1.2",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_inappwebview_ios/versions/1.1.2",
+        "license_page": "https://pub.dev/packages/flutter_inappwebview_ios/versions/1.1.2/license",
+        "archive": "https://pub.dev/api/archives/flutter_inappwebview_ios-1.1.2.tar.gz"
+      },
+      "hosted_sha256": "5818cf9b26cf0cbb0f62ff50772217d41ea8d3d9cc00279c45f8aabaa1b4025d",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_inappwebview_ios-1.1.2/LICENSE",
+            "sha256": "23d164b37c82a2c2e1061bbc367c609f718951ddb70de7e0ac5fe9058c91844a",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_inappwebview_ios-1.1.2/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "flutter_inappwebview_macos",
+      "version": "1.1.2",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_inappwebview_macos/versions/1.1.2",
+        "license_page": "https://pub.dev/packages/flutter_inappwebview_macos/versions/1.1.2/license",
+        "archive": "https://pub.dev/api/archives/flutter_inappwebview_macos-1.1.2.tar.gz"
+      },
+      "hosted_sha256": "c1fbb86af1a3738e3541364d7d1866315ffb0468a1a77e34198c9be571287da1",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_inappwebview_macos-1.1.2/LICENSE",
+            "sha256": "23d164b37c82a2c2e1061bbc367c609f718951ddb70de7e0ac5fe9058c91844a",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "flutter_inappwebview_platform_interface",
+      "version": "1.3.0+1",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_inappwebview_platform_interface/versions/1.3.0+1",
+        "license_page": "https://pub.dev/packages/flutter_inappwebview_platform_interface/versions/1.3.0+1/license",
+        "archive": "https://pub.dev/api/archives/flutter_inappwebview_platform_interface-1.3.0+1.tar.gz"
+      },
+      "hosted_sha256": "cf5323e194096b6ede7a1ca808c3e0a078e4b33cc3f6338977d75b4024ba2500",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_inappwebview_platform_interface-1.3.0+1/LICENSE",
+            "sha256": "23d164b37c82a2c2e1061bbc367c609f718951ddb70de7e0ac5fe9058c91844a",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_inappwebview_platform_interface-1.3.0+1/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "flutter_inappwebview_web",
+      "version": "1.1.2",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_inappwebview_web/versions/1.1.2",
+        "license_page": "https://pub.dev/packages/flutter_inappwebview_web/versions/1.1.2/license",
+        "archive": "https://pub.dev/api/archives/flutter_inappwebview_web-1.1.2.tar.gz"
+      },
+      "hosted_sha256": "55f89c83b0a0d3b7893306b3bb545ba4770a4df018204917148ebb42dc14a598",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_inappwebview_web-1.1.2/LICENSE",
+            "sha256": "23d164b37c82a2c2e1061bbc367c609f718951ddb70de7e0ac5fe9058c91844a",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_inappwebview_web-1.1.2/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "flutter_inappwebview_windows",
+      "version": "0.6.0",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_inappwebview_windows/versions/0.6.0",
+        "license_page": "https://pub.dev/packages/flutter_inappwebview_windows/versions/0.6.0/license",
+        "archive": "https://pub.dev/api/archives/flutter_inappwebview_windows-0.6.0.tar.gz"
+      },
+      "hosted_sha256": "8b4d3a46078a2cdc636c4a3d10d10f2a16882f6be607962dbfff8874d1642055",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_inappwebview_windows-0.6.0/LICENSE",
+            "sha256": "d98181ad10d102e1fb4d8214315c074699f01423725c9fb6bfe931f36342769c",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_inappwebview_windows-0.6.0/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "flutter_launcher_icons",
+      "version": "0.14.4",
+      "dependency": "direct dev",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_launcher_icons/versions/0.14.4",
+        "license_page": "https://pub.dev/packages/flutter_launcher_icons/versions/0.14.4/license",
+        "archive": "https://pub.dev/api/archives/flutter_launcher_icons-0.14.4.tar.gz"
+      },
+      "hosted_sha256": "10f13781741a2e3972126fae08393d3c4e01fa4cd7473326b94b72cf594195e7",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "MIT"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_launcher_icons-0.14.4/LICENSE",
+            "sha256": "02c454256448927423b4c0e517a083cadf78a8d9467a9d31ad3b4f4ff48ff7ca",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_launcher_icons-0.14.4/LICENSE"
+          }
+        ]
+      }
+    },
+    {
       "name": "flutter_lints",
       "version": "6.0.0",
       "dependency": "direct dev",
@@ -1019,6 +1409,136 @@
             "path": "third_party/licenses/dart/flutter_lints-6.0.0/LICENSE",
             "sha256": "89519eca6f7b9529b35bdddd623a58c3af06a88c458dbd6531ddb4675acf75a9",
             "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_lints-6.0.0/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "flutter_local_notifications",
+      "version": "22.3.3",
+      "dependency": "direct main",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_local_notifications/versions/22.3.3",
+        "license_page": "https://pub.dev/packages/flutter_local_notifications/versions/22.3.3/license",
+        "archive": "https://pub.dev/api/archives/flutter_local_notifications-22.3.3.tar.gz"
+      },
+      "hosted_sha256": "fd5fc8966a8b34337ac182dc394f3506139b69d8138d4e9e174a13d6468adcd4",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_local_notifications-22.3.3/LICENSE",
+            "sha256": "d6885e4633e08ec3a52cd90299b97831444d487f16721e5d092289bcfedfc511",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_local_notifications-22.3.3/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "flutter_local_notifications_linux",
+      "version": "8.0.2",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_local_notifications_linux/versions/8.0.2",
+        "license_page": "https://pub.dev/packages/flutter_local_notifications_linux/versions/8.0.2/license",
+        "archive": "https://pub.dev/api/archives/flutter_local_notifications_linux-8.0.2.tar.gz"
+      },
+      "hosted_sha256": "3b89a4bf095fa5f8a99beeabf982c5bd506c3ad25e7b9e61da945e994dc5b615",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_local_notifications_linux-8.0.2/LICENSE",
+            "sha256": "d6885e4633e08ec3a52cd90299b97831444d487f16721e5d092289bcfedfc511",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_local_notifications_linux-8.0.2/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "flutter_local_notifications_platform_interface",
+      "version": "12.2.0",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_local_notifications_platform_interface/versions/12.2.0",
+        "license_page": "https://pub.dev/packages/flutter_local_notifications_platform_interface/versions/12.2.0/license",
+        "archive": "https://pub.dev/api/archives/flutter_local_notifications_platform_interface-12.2.0.tar.gz"
+      },
+      "hosted_sha256": "43c3761d916c9bd3d5c7ebbc44d82f4990329840c0c5d62ad5260cc1b5d399bd",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_local_notifications_platform_interface-12.2.0/LICENSE",
+            "sha256": "2d77e2f3421858873865cf0bb0afd2fcf6f5ad8df9bdab10a7d7503bcf8a1c44",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_local_notifications_platform_interface-12.2.0/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "flutter_local_notifications_web",
+      "version": "1.0.0",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_local_notifications_web/versions/1.0.0",
+        "license_page": "https://pub.dev/packages/flutter_local_notifications_web/versions/1.0.0/license",
+        "archive": "https://pub.dev/api/archives/flutter_local_notifications_web-1.0.0.tar.gz"
+      },
+      "hosted_sha256": "516afaf97a2d1e67a036c6617321b00d205d72f7a67b6eccf936cd565f985878",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_local_notifications_web-1.0.0/LICENSE",
+            "sha256": "0573f66054d8a6a7c64be9378a07586516d533122812c4c2160dd398adc50c0c",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_local_notifications_web-1.0.0/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "flutter_local_notifications_windows",
+      "version": "3.1.1",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_local_notifications_windows/versions/3.1.1",
+        "license_page": "https://pub.dev/packages/flutter_local_notifications_windows/versions/3.1.1/license",
+        "archive": "https://pub.dev/api/archives/flutter_local_notifications_windows-3.1.1.tar.gz"
+      },
+      "hosted_sha256": "6f43bdd03b171b7a90f22647506fea33e2bb12294b7c7c7a3d690e960a382945",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_local_notifications_windows-3.1.1/LICENSE",
+            "sha256": "bfe6db9a3430334378d729fb52a0d29972383a41e09a1d2e41f73890dcf508ca",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_local_notifications_windows-3.1.1/LICENSE"
           }
         ]
       }
@@ -1318,6 +1838,32 @@
       }
     },
     {
+      "name": "flutter_widget_from_html_core",
+      "version": "0.17.2",
+      "dependency": "direct main",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/flutter_widget_from_html_core/versions/0.17.2",
+        "license_page": "https://pub.dev/packages/flutter_widget_from_html_core/versions/0.17.2/license",
+        "archive": "https://pub.dev/api/archives/flutter_widget_from_html_core-0.17.2.tar.gz"
+      },
+      "hosted_sha256": "7ff010b116f6abc16429923e616fbc727f3f65ef4cee12ffdb280aeecbc21e7f",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "MIT"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/flutter_widget_from_html_core-0.17.2/LICENSE",
+            "sha256": "6479d9e1f089054ec952a263fd603e0e5a24ccd11db9a6c406d479fac7905327",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/flutter_widget_from_html_core-0.17.2/LICENSE"
+          }
+        ]
+      }
+    },
+    {
       "name": "gal",
       "version": "2.3.2",
       "dependency": "direct main",
@@ -1417,6 +1963,32 @@
             "path": "third_party/licenses/dart/hooks-1.0.3/LICENSE",
             "sha256": "21ae23b0b9ff67a2dc75ab085d1e8db8ac548c5faf370af17f28dd2ef3b52b7b",
             "copied_from": "$PUB_CACHE/hosted/pub.dev/hooks-1.0.3/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "html",
+      "version": "0.15.6",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/html/versions/0.15.6",
+        "license_page": "https://pub.dev/packages/html/versions/0.15.6/license",
+        "archive": "https://pub.dev/api/archives/html-0.15.6.tar.gz"
+      },
+      "hosted_sha256": "6d1264f2dffa1b1101c25a91dff0dc2daee4c18e87cd8538729773c073dbf602",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "MIT"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/html-0.15.6/LICENSE",
+            "sha256": "6ed8a26ed0f30589422f86356eed53bb6dacffc3e2fd4feddc944c4331945151",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/html-0.15.6/LICENSE"
           }
         ]
       }
@@ -2056,6 +2628,32 @@
       }
     },
     {
+      "name": "lpinyin",
+      "version": "2.0.3",
+      "dependency": "direct main",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/lpinyin/versions/2.0.3",
+        "license_page": "https://pub.dev/packages/lpinyin/versions/2.0.3/license",
+        "archive": "https://pub.dev/api/archives/lpinyin-2.0.3.tar.gz"
+      },
+      "hosted_sha256": "0bb843363f1f65170efd09fbdfc760c7ec34fc6354f9fcb2f89e74866a0d814a",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-2-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/lpinyin-2.0.3/LICENSE",
+            "sha256": "ebf348178b62005b860dcd35fb8ec7c3bafba690ee59b2397dbdba02b69e8622",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/lpinyin-2.0.3/LICENSE"
+          }
+        ]
+      }
+    },
+    {
       "name": "markdown",
       "version": "7.3.1",
       "dependency": "transitive",
@@ -2181,6 +2779,32 @@
             "path": "third_party/licenses/dart/mime-2.0.0/LICENSE",
             "sha256": "ff15faa32a2e638107b7789592b14426162a75ba620044ee2340a20ec6ce5e73",
             "copied_from": "$PUB_CACHE/hosted/pub.dev/mime-2.0.0/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "mobile_scanner",
+      "version": "7.5.0",
+      "dependency": "direct main",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/mobile_scanner/versions/7.5.0",
+        "license_page": "https://pub.dev/packages/mobile_scanner/versions/7.5.0/license",
+        "archive": "https://pub.dev/api/archives/mobile_scanner-7.5.0.tar.gz"
+      },
+      "hosted_sha256": "175c62fc813c2bd762757359a2088f8cbdb72020cf85d4cd27fc4d3fe59be058",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/mobile_scanner-7.5.0/LICENSE",
+            "sha256": "339ba81aabe6518f26ab5c9d2f76ca1732349360ba18d61bb93acb694dee7afe",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/mobile_scanner-7.5.0/LICENSE"
           }
         ]
       }
@@ -2602,6 +3226,188 @@
       }
     },
     {
+      "name": "qr",
+      "version": "4.0.0",
+      "dependency": "direct main",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/qr/versions/4.0.0",
+        "license_page": "https://pub.dev/packages/qr/versions/4.0.0/license",
+        "archive": "https://pub.dev/api/archives/qr-4.0.0.tar.gz"
+      },
+      "hosted_sha256": "5adccca7f0274326125fcdbf97328f5d6b1b2d7fb8a52a01cef9f40d96a759d9",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/qr-4.0.0/LICENSE",
+            "sha256": "1d6c0bc8208cd835577eeb9195dc646f092728b62803abd60c404d984524abf7",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/qr-4.0.0/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "record",
+      "version": "6.2.1",
+      "dependency": "direct main",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/record/versions/6.2.1",
+        "license_page": "https://pub.dev/packages/record/versions/6.2.1/license",
+        "archive": "https://pub.dev/api/archives/record-6.2.1.tar.gz"
+      },
+      "hosted_sha256": "10911465138fafacef459a780564e883e01bd48eabf87ab20543684884492870",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/record-6.2.1/LICENSE",
+            "sha256": "5a21ee0d2585baccfde18aeb045037701172460213db723e9d189ca1922aaf79",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/record-6.2.1/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "record_android",
+      "version": "1.5.2",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/record_android/versions/1.5.2",
+        "license_page": "https://pub.dev/packages/record_android/versions/1.5.2/license",
+        "archive": "https://pub.dev/api/archives/record_android-1.5.2.tar.gz"
+      },
+      "hosted_sha256": "eb1732e42d0d2a1895b8db86e4fc917287e6d8491b6ed59918aea8bed6c69de4",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/record_android-1.5.2/LICENSE",
+            "sha256": "5a21ee0d2585baccfde18aeb045037701172460213db723e9d189ca1922aaf79",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/record_android-1.5.2/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "record_ios",
+      "version": "1.2.1",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/record_ios/versions/1.2.1",
+        "license_page": "https://pub.dev/packages/record_ios/versions/1.2.1/license",
+        "archive": "https://pub.dev/api/archives/record_ios-1.2.1.tar.gz"
+      },
+      "hosted_sha256": "c051fb48edd7a0e265daafb9108730dc827c27b551728a3fdfb3ef69efd89c73",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/record_ios-1.2.1/LICENSE",
+            "sha256": "5a21ee0d2585baccfde18aeb045037701172460213db723e9d189ca1922aaf79",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/record_ios-1.2.1/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "record_linux",
+      "version": "1.3.1",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/record_linux/versions/1.3.1",
+        "license_page": "https://pub.dev/packages/record_linux/versions/1.3.1/license",
+        "archive": "https://pub.dev/api/archives/record_linux-1.3.1.tar.gz"
+      },
+      "hosted_sha256": "31181787bf7eccb0e298835836b69b3cd0a903863b75d70e937de3dec71cd8f3",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/record_linux-1.3.1/LICENSE",
+            "sha256": "5a21ee0d2585baccfde18aeb045037701172460213db723e9d189ca1922aaf79",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/record_linux-1.3.1/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "record_macos",
+      "version": "1.2.2",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/record_macos/versions/1.2.2",
+        "license_page": "https://pub.dev/packages/record_macos/versions/1.2.2/license",
+        "archive": "https://pub.dev/api/archives/record_macos-1.2.2.tar.gz"
+      },
+      "hosted_sha256": "cfe1b61435e27db418bf513dc36820d10c9f7eb1843786c2c9a52e07e2f4f627",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/record_macos-1.2.2/LICENSE",
+            "sha256": "5a21ee0d2585baccfde18aeb045037701172460213db723e9d189ca1922aaf79",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/record_macos-1.2.2/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "record_platform_interface",
+      "version": "1.6.0",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/record_platform_interface/versions/1.6.0",
+        "license_page": "https://pub.dev/packages/record_platform_interface/versions/1.6.0/license",
+        "archive": "https://pub.dev/api/archives/record_platform_interface-1.6.0.tar.gz"
+      },
+      "hosted_sha256": "8e56cbe06c6984137fb86132ff03459f29938d927496d9b2d0962e2d6345d488",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/record_platform_interface-1.6.0/LICENSE",
+            "sha256": "5a21ee0d2585baccfde18aeb045037701172460213db723e9d189ca1922aaf79",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/record_platform_interface-1.6.0/LICENSE"
+          }
+        ]
+      }
+    },
+    {
       "name": "record_use",
       "version": "0.6.0",
       "dependency": "transitive",
@@ -2623,6 +3429,110 @@
             "path": "third_party/licenses/dart/record_use-0.6.0/LICENSE",
             "sha256": "1cda25a8de6880c5338de0b4a06ee89e8537c213eb1379c16a4c035bfd198b5c",
             "copied_from": "$PUB_CACHE/hosted/pub.dev/record_use-0.6.0/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "record_web",
+      "version": "1.3.0",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/record_web/versions/1.3.0",
+        "license_page": "https://pub.dev/packages/record_web/versions/1.3.0/license",
+        "archive": "https://pub.dev/api/archives/record_web-1.3.0.tar.gz"
+      },
+      "hosted_sha256": "7e9846981c1f2d111d86f0ae3309071f5bba8b624d1c977316706f08fc31d16d",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/record_web-1.3.0/LICENSE",
+            "sha256": "5a21ee0d2585baccfde18aeb045037701172460213db723e9d189ca1922aaf79",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/record_web-1.3.0/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "record_windows",
+      "version": "1.0.7",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/record_windows/versions/1.0.7",
+        "license_page": "https://pub.dev/packages/record_windows/versions/1.0.7/license",
+        "archive": "https://pub.dev/api/archives/record_windows-1.0.7.tar.gz"
+      },
+      "hosted_sha256": "223258060a1d25c62bae18282c16783f28581ec19401d17e56b5205b9f039d78",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/record_windows-1.0.7/LICENSE",
+            "sha256": "b0cbe4a6717dc8286d44792bd905fdc49f179b80af8d1543e4194e61766803a3",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/record_windows-1.0.7/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sensors_plus",
+      "version": "7.1.1",
+      "dependency": "direct main",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/sensors_plus/versions/7.1.1",
+        "license_page": "https://pub.dev/packages/sensors_plus/versions/7.1.1/license",
+        "archive": "https://pub.dev/api/archives/sensors_plus-7.1.1.tar.gz"
+      },
+      "hosted_sha256": "50a01f66846bff68de947bd5df225c3627c923c467f758867f3916350be059ac",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/sensors_plus-7.1.1/LICENSE",
+            "sha256": "3b38d48befd0af70b892e13d10c9e34679416c24a9277f962629951c64d71f4c",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/sensors_plus-7.1.1/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sensors_plus_platform_interface",
+      "version": "2.0.2",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/sensors_plus_platform_interface/versions/2.0.2",
+        "license_page": "https://pub.dev/packages/sensors_plus_platform_interface/versions/2.0.2/license",
+        "archive": "https://pub.dev/api/archives/sensors_plus_platform_interface-2.0.2.tar.gz"
+      },
+      "hosted_sha256": "9e12a92569bf14ae04b2f086c3e087177a47e527b7666ae1bbe5f70f8450ab19",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-3-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/sensors_plus_platform_interface-2.0.2/LICENSE",
+            "sha256": "3b38d48befd0af70b892e13d10c9e34679416c24a9277f962629951c64d71f4c",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/sensors_plus_platform_interface-2.0.2/LICENSE"
           }
         ]
       }
@@ -2862,6 +3772,266 @@
       }
     },
     {
+      "name": "sherpa_onnx",
+      "version": "1.13.5",
+      "dependency": "direct main",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/sherpa_onnx/versions/1.13.5",
+        "license_page": "https://pub.dev/packages/sherpa_onnx/versions/1.13.5/license",
+        "archive": "https://pub.dev/api/archives/sherpa_onnx-1.13.5.tar.gz"
+      },
+      "hosted_sha256": "94f9fc851a97215e1990ba112aeb5d7c0e47444b1ad9088194f4417655cfd31b",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/sherpa_onnx-1.13.5/LICENSE",
+            "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/sherpa_onnx-1.13.5/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sherpa_onnx_android_arm64",
+      "version": "1.13.5",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/sherpa_onnx_android_arm64/versions/1.13.5",
+        "license_page": "https://pub.dev/packages/sherpa_onnx_android_arm64/versions/1.13.5/license",
+        "archive": "https://pub.dev/api/archives/sherpa_onnx_android_arm64-1.13.5.tar.gz"
+      },
+      "hosted_sha256": "c4f4fb3f0828be252ef019d9010f91682864a314574a377e598b15c509ac6a34",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/sherpa_onnx_android_arm64-1.13.5/LICENSE",
+            "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/sherpa_onnx_android_arm64-1.13.5/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sherpa_onnx_android_armeabi",
+      "version": "1.13.5",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/sherpa_onnx_android_armeabi/versions/1.13.5",
+        "license_page": "https://pub.dev/packages/sherpa_onnx_android_armeabi/versions/1.13.5/license",
+        "archive": "https://pub.dev/api/archives/sherpa_onnx_android_armeabi-1.13.5.tar.gz"
+      },
+      "hosted_sha256": "827e3554ef6231952bf244b08043639200ea67d87aa61f24d9abc245fd72e231",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/sherpa_onnx_android_armeabi-1.13.5/LICENSE",
+            "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/sherpa_onnx_android_armeabi-1.13.5/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sherpa_onnx_android_x86",
+      "version": "1.13.5",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/sherpa_onnx_android_x86/versions/1.13.5",
+        "license_page": "https://pub.dev/packages/sherpa_onnx_android_x86/versions/1.13.5/license",
+        "archive": "https://pub.dev/api/archives/sherpa_onnx_android_x86-1.13.5.tar.gz"
+      },
+      "hosted_sha256": "59427e39e6289826d894d53f3a3b98b32a0b8d56e616feb383bd283f2141d59a",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/sherpa_onnx_android_x86-1.13.5/LICENSE",
+            "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/sherpa_onnx_android_x86-1.13.5/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sherpa_onnx_android_x86_64",
+      "version": "1.13.5",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/sherpa_onnx_android_x86_64/versions/1.13.5",
+        "license_page": "https://pub.dev/packages/sherpa_onnx_android_x86_64/versions/1.13.5/license",
+        "archive": "https://pub.dev/api/archives/sherpa_onnx_android_x86_64-1.13.5.tar.gz"
+      },
+      "hosted_sha256": "ac6d18bfc76b60c7d19ac4ca0befb56656897e916f07226afa1188fd6eafa93f",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/sherpa_onnx_android_x86_64-1.13.5/LICENSE",
+            "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/sherpa_onnx_android_x86_64-1.13.5/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sherpa_onnx_ios",
+      "version": "1.13.5",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/sherpa_onnx_ios/versions/1.13.5",
+        "license_page": "https://pub.dev/packages/sherpa_onnx_ios/versions/1.13.5/license",
+        "archive": "https://pub.dev/api/archives/sherpa_onnx_ios-1.13.5.tar.gz"
+      },
+      "hosted_sha256": "d3cbb8c1a9eb2d9a8ae6616cdce673974af68b502a3ce811cc6b00a1c4914d46",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/sherpa_onnx_ios-1.13.5/LICENSE",
+            "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/sherpa_onnx_ios-1.13.5/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sherpa_onnx_linux",
+      "version": "1.13.5",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/sherpa_onnx_linux/versions/1.13.5",
+        "license_page": "https://pub.dev/packages/sherpa_onnx_linux/versions/1.13.5/license",
+        "archive": "https://pub.dev/api/archives/sherpa_onnx_linux-1.13.5.tar.gz"
+      },
+      "hosted_sha256": "e818b2c5a942659c56eddde0bd54975f64f13b11dfff0f0fac110f153088ca8f",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/sherpa_onnx_linux-1.13.5/LICENSE",
+            "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/sherpa_onnx_linux-1.13.5/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sherpa_onnx_macos",
+      "version": "1.13.5",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/sherpa_onnx_macos/versions/1.13.5",
+        "license_page": "https://pub.dev/packages/sherpa_onnx_macos/versions/1.13.5/license",
+        "archive": "https://pub.dev/api/archives/sherpa_onnx_macos-1.13.5.tar.gz"
+      },
+      "hosted_sha256": "df454bdb470126b0008f3af63ece69dfa082fcab2ae43e9cdbe3bd6e0e558fa5",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/sherpa_onnx_macos-1.13.5/LICENSE",
+            "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/sherpa_onnx_macos-1.13.5/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sherpa_onnx_web",
+      "version": "1.13.5",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/sherpa_onnx_web/versions/1.13.5",
+        "license_page": "https://pub.dev/packages/sherpa_onnx_web/versions/1.13.5/license",
+        "archive": "https://pub.dev/api/archives/sherpa_onnx_web-1.13.5.tar.gz"
+      },
+      "hosted_sha256": "69d6b6d7e440e1daaea8b319c9c4780bb8269e817f355b0cc2194d8b07a1c67f",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/sherpa_onnx_web-1.13.5/LICENSE",
+            "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/sherpa_onnx_web-1.13.5/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sherpa_onnx_windows",
+      "version": "1.13.5",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/sherpa_onnx_windows/versions/1.13.5",
+        "license_page": "https://pub.dev/packages/sherpa_onnx_windows/versions/1.13.5/license",
+        "archive": "https://pub.dev/api/archives/sherpa_onnx_windows-1.13.5.tar.gz"
+      },
+      "hosted_sha256": "5a99f36a843f3177b5072ef7361b5c3238ecf3c2bc752d4bc480443a2d65e24e",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "Apache-2.0"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/sherpa_onnx_windows-1.13.5/LICENSE",
+            "sha256": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/sherpa_onnx_windows-1.13.5/LICENSE"
+          }
+        ]
+      }
+    },
+    {
       "name": "sky_engine",
       "version": "0.0.0",
       "dependency": "transitive",
@@ -2911,14 +4081,8 @@
       "name": "speech_to_text",
       "version": "7.4.0",
       "dependency": "direct main",
-      "source": "hosted",
-      "source_links": {
-        "package_page": "https://pub.dev/packages/speech_to_text/versions/7.4.0",
-        "license_page": "https://pub.dev/packages/speech_to_text/versions/7.4.0/license",
-        "archive": "https://pub.dev/api/archives/speech_to_text-7.4.0.tar.gz"
-      },
-      "hosted_sha256": "75587f7400f485fdf166beacd471549d98fe5d58e634f708916bb65dec05d6a4",
-      "hosted_repository": "https://pub.dev",
+      "source": "path",
+      "source_links": {},
       "license": {
         "status": "VERIFIED_LOCAL_COPY",
         "summary": [
@@ -2928,7 +4092,7 @@
           {
             "path": "third_party/licenses/dart/speech_to_text-7.4.0/LICENSE",
             "sha256": "93c167d88e0073150ec077ce1a04052032e4a811a589b724a6a9bb157ac75152",
-            "copied_from": "$PUB_CACHE/hosted/pub.dev/speech_to_text-7.4.0/LICENSE"
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/speech_to_text/LICENSE"
           }
         ]
       }
@@ -3066,7 +4230,7 @@
     {
       "name": "sqflite_common_ffi",
       "version": "2.4.2",
-      "dependency": "direct dev",
+      "dependency": "direct main",
       "source": "hosted",
       "source_links": {
         "package_page": "https://pub.dev/packages/sqflite_common_ffi/versions/2.4.2",
@@ -3319,6 +4483,32 @@
             "path": "third_party/licenses/dart/test_api-0.7.11/LICENSE",
             "sha256": "ff1b9f0df9036c04be424b1e3ce12789bea880ad5ffc3a48e069ae2d40a087a4",
             "copied_from": "$PUB_CACHE/hosted/pub.dev/test_api-0.7.11/LICENSE"
+          }
+        ]
+      }
+    },
+    {
+      "name": "timezone",
+      "version": "0.11.2",
+      "dependency": "transitive",
+      "source": "hosted",
+      "source_links": {
+        "package_page": "https://pub.dev/packages/timezone/versions/0.11.2",
+        "license_page": "https://pub.dev/packages/timezone/versions/0.11.2/license",
+        "archive": "https://pub.dev/api/archives/timezone-0.11.2.tar.gz"
+      },
+      "hosted_sha256": "9f4e5a1a0e4fef7dd3424842c0575db01bfb7a11730e8d55753fcd5c5c98767b",
+      "hosted_repository": "https://pub.dev",
+      "license": {
+        "status": "VERIFIED_LOCAL_COPY",
+        "summary": [
+          "BSD-2-Clause"
+        ],
+        "files": [
+          {
+            "path": "third_party/licenses/dart/timezone-0.11.2/LICENSE",
+            "sha256": "d8f160d6dcdd4ec77522646d04c139d89d55910d6852792d2b441625763c012f",
+            "copied_from": "$PUB_CACHE/hosted/pub.dev/timezone-0.11.2/LICENSE"
           }
         ]
       }

@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
@@ -23,17 +24,16 @@ class _Star {
 
 /// 星光粒子動畫 Widget
 class StarfieldWidget extends StatefulWidget {
+  final ValueListenable<double> clock;
   final int starCount;
 
-  const StarfieldWidget({super.key, this.starCount = 25});
+  const StarfieldWidget({super.key, required this.clock, this.starCount = 25});
 
   @override
   State<StarfieldWidget> createState() => _StarfieldWidgetState();
 }
 
-class _StarfieldWidgetState extends State<StarfieldWidget>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
+class _StarfieldWidgetState extends State<StarfieldWidget> {
   late List<_Star> _stars;
   final Random _random = Random();
 
@@ -41,10 +41,6 @@ class _StarfieldWidgetState extends State<StarfieldWidget>
   void initState() {
     super.initState();
     _stars = _generateStars();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 10),
-    )..repeat();
   }
 
   List<_Star> _generateStars() {
@@ -64,56 +60,56 @@ class _StarfieldWidgetState extends State<StarfieldWidget>
   }
 
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return CustomPaint(
-          painter: _StarfieldPainter(
-            stars: _stars,
-            progress: _controller.value,
-          ),
-          size: Size.infinite,
-        );
-      },
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _StarfieldPainter(stars: _stars, clock: widget.clock),
+        size: Size.infinite,
+      ),
     );
   }
 }
 
 class _StarfieldPainter extends CustomPainter {
   final List<_Star> stars;
-  final double progress;
+  final ValueListenable<double> clock;
+  final Paint _halo = Paint();
+  final Paint _core = Paint();
+  final Paint _cross = Paint()
+    ..strokeWidth = 0.6
+    ..strokeCap = StrokeCap.round;
 
-  _StarfieldPainter({required this.stars, required this.progress});
+  _StarfieldPainter({required this.stars, required this.clock})
+    : super(repaint: clock);
 
   @override
   void paint(Canvas canvas, Size size) {
+    final animationValue = (clock.value / 10.0) % 1.0;
+    final color = YanciTheme.starColor;
     for (final star in stars) {
       // 呼吸閃爍效果
-      final breathe = sin(progress * 2 * pi * star.speed + star.phase);
+      final breathe = sin(animationValue * 2 * pi * star.speed + star.phase);
       final currentOpacity = (star.opacity + breathe * 0.3).clamp(0.05, 0.9);
-
-      final paint = Paint()
-        ..color = YanciTheme.starColor.withValues(alpha: currentOpacity)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, star.size * 0.8);
 
       final offset = Offset(star.x * size.width, star.y * size.height);
 
-      // 星光本體
-      canvas.drawCircle(offset, star.size, paint);
+      // 兩層半透明光圈替代逐星高斯模糊，保留柔光感但避免每幀
+      // 為每顆星執行昂貴的 blur convolution。
+      canvas.drawCircle(
+        offset,
+        star.size * 2.1,
+        _halo..color = color.withValues(alpha: currentOpacity * 0.18),
+      );
+      canvas.drawCircle(
+        offset,
+        star.size,
+        _core..color = color.withValues(alpha: currentOpacity),
+      );
 
       // 十字光芒（較大的星星才畫）
       if (star.size > 1.5) {
-        final crossPaint = Paint()
-          ..color = YanciTheme.starColor.withValues(alpha: currentOpacity * 0.4)
-          ..strokeWidth = 0.5
-          ..strokeCap = StrokeCap.round;
+        final crossPaint = _cross
+          ..color = color.withValues(alpha: currentOpacity * 0.5);
 
         final crossLen = star.size * 3;
         canvas.drawLine(
@@ -132,6 +128,6 @@ class _StarfieldPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _StarfieldPainter oldDelegate) {
-    return oldDelegate.progress != progress;
+    return !identical(oldDelegate.stars, stars);
   }
 }

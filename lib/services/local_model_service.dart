@@ -7,12 +7,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_gemma/flutter_gemma.dart' as gemma;
 import 'package:http/http.dart' as http;
 import 'package:llamadart/llamadart.dart' as llama;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api_adapter.dart';
 import 'settings/api_settings.dart';
 import 'locale_strings.dart';
 import 'token_estimator.dart';
+import 'system_context_debug.dart';
+import '../utils/app_directories.dart';
 
 /// ═══════════════════════════════════════════════
 /// 本地模型服務
@@ -210,7 +211,7 @@ class LocalModelService implements ApiAdapter {
         }
       }
       // iOS / fallback
-      await getApplicationDocumentsDirectory();
+      await getAppDocumentsDirectory();
       // dart:io FileStat 不給磁盤空間，回退保守值
       return 10 * 1024 * 1024 * 1024;
     } catch (_) {
@@ -471,7 +472,7 @@ class LocalModelService implements ApiAdapter {
 
   /// 獲取模型存儲目錄
   static Future<Directory> _modelDir() async {
-    final appDir = await getApplicationDocumentsDirectory();
+    final appDir = await getAppDocumentsDirectory();
     final dir = Directory('${appDir.path}/local_models');
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;
@@ -1147,8 +1148,12 @@ class LocalModelService implements ApiAdapter {
   gemma.InferenceModel? _gemmaModel;
   llama.LlamaEngine? _llamaEngine;
   Future<void> _inferenceQueue = Future.value();
+  bool _disposeRequested = false;
+  bool _disposed = false;
+  bool _cancelCurrentStream = false;
   int _llamaGenerationMaxTokens = 768;
   int _llamaContextSize = 2048;
+  int _gemmaContextSize = 2048;
   bool _llamaCpuBackend = false;
 
   LocalModelService({required String modelKey}) : _modelKey = modelKey;
@@ -1163,7 +1168,24 @@ class LocalModelService implements ApiAdapter {
   /// 用輕量檢查（file exists + size + header）取代 SHA256 全文校驗，
   /// SHA256 只在下載完成時做一次，運行時不再重複。
   /// 加載前檢查設備 RAM 是否足夠，防止跑到系統崩潰。
-  Future<bool> initialize() async {
+  Future<T> _runInferenceExclusive<T>(Future<T> Function() operation) async {
+    final previous = _inferenceQueue.catchError((_) {});
+    final release = Completer<void>();
+    _inferenceQueue = previous.then((_) => release.future);
+    try {
+      await previous;
+      return await operation();
+    } finally {
+      if (!release.isCompleted) release.complete();
+    }
+  }
+
+  Future<bool> initialize() => _runInferenceExclusive(_initializeNow);
+
+  Future<bool> _initializeNow() async {
+    if (_disposeRequested || _disposed) {
+      throw StateError('Local model service is disposed');
+    }
     final ready = await isDownloadedFast(_modelKey);
     if (!ready) return false;
 
@@ -1219,6 +1241,7 @@ class LocalModelService implements ApiAdapter {
 
     // ═══ 自適應 maxTokens（只影響本地，不影響 API）═══
     final gemmaMaxTokens = await _adaptiveGemmaMaxTokens(info);
+    _gemmaContextSize = gemmaMaxTokens;
 
     // ═══ GPU → CPU fallback（跟 llamadart Vulkan 策略同理）═══
     _gpuCanaryCleared = false;
@@ -1260,6 +1283,7 @@ class LocalModelService implements ApiAdapter {
 
     // CPU fallback（maxTokens 再壓一級保穩定）
     final cpuMaxTokens = (gemmaMaxTokens * 0.75).round().clamp(512, 2048);
+    _gemmaContextSize = cpuMaxTokens;
     _gemmaModel = await gemma.FlutterGemma.getActiveModel(
       maxTokens: cpuMaxTokens,
       preferredBackend: gemma.PreferredBackend.cpu,
@@ -1549,6 +1573,7 @@ class LocalModelService implements ApiAdapter {
     required List<Map<String, String>> messages,
     required String model,
     String? systemPrompt,
+    ApiUsageCallback? onUsage,
   }) async {
     if (_loadedModelPath == null) {
       throw Exception(L.locale == 'en' ? 'Local model not loaded' : '本地模型未加載');
@@ -1561,6 +1586,7 @@ class LocalModelService implements ApiAdapter {
       messages: messages,
       model: model,
       systemPrompt: systemPrompt,
+      onUsage: onUsage,
     )) {
       buffer.write(token);
     }
@@ -1573,6 +1599,7 @@ class LocalModelService implements ApiAdapter {
     required List<Map<String, String>> messages,
     required String model,
     String? systemPrompt,
+    ApiUsageCallback? onUsage,
   }) async* {
     if (_loadedModelPath == null) {
       throw Exception(L.locale == 'en' ? 'Local model not loaded' : '本地模型未加載');
@@ -1584,6 +1611,37 @@ class LocalModelService implements ApiAdapter {
 
     try {
       await previous;
+      if (_disposeRequested ||
+          _disposed ||
+          _loadedModelPath == null ||
+          (_llamaEngine == null && _gemmaModel == null)) {
+        throw Exception(
+          L.locale == 'en' ? 'Local model not loaded' : '本地模型未加載',
+        );
+      }
+      _cancelCurrentStream = false;
+      final stableContext =
+          structuredPrompt?.cacheableParts.join('\n\n') ?? systemPrompt ?? '';
+      final combinedSystem = structuredPrompt?.combined ?? systemPrompt ?? '';
+      if (structuredPrompt != null) {
+        SystemContextDebug.recordChatRequest(
+          provider: 'local',
+          model: model,
+          cacheChannel: structuredPrompt.cacheChannel,
+          sessionId: structuredPrompt.cacheSessionId,
+          transport: 'local_system_instruction',
+          sourceMessages: messages,
+          requestMessages: <Map<String, dynamic>>[
+            if (combinedSystem.trim().isNotEmpty)
+              <String, dynamic>{'role': 'system', 'content': combinedSystem},
+            ...messages.map((message) => <String, dynamic>{...message}),
+          ],
+          stableContext: stableContext,
+          liveState: structuredPrompt.liveStatePart,
+          cachePrefixPreserved: false,
+          expectTime: structuredPrompt.liveStatePart.trim().isNotEmpty,
+        );
+      }
       // 包裹原始 stream，加上超時 + 卡住偵測
       final rawStream = _llamaEngine != null
           ? _sendLlamaMessageStream(
@@ -1619,6 +1677,7 @@ class LocalModelService implements ApiAdapter {
       var tokenCount = 0;
 
       await for (final token in guardedStream) {
+        if (_disposeRequested || _cancelCurrentStream) break;
         if (timedOut) {
           yield token;
           break;
@@ -1665,14 +1724,24 @@ class LocalModelService implements ApiAdapter {
     }
   }
 
+  @override
+  void cancelActive() {
+    _cancelCurrentStream = true;
+  }
+
   /// Gemma stream（從 sendMessageStream 抽出來方便統一包裹）
   Stream<String> _sendGemmaMessageStream({
     String? systemPrompt,
     StructuredPrompt? structuredPrompt,
     required List<Map<String, String>> messages,
   }) async* {
-    final chat = await _createGemmaChat(systemPrompt, structuredPrompt);
-    await _replayMessages(chat, messages);
+    final payload = _buildGemmaPrompt(
+      systemPrompt: systemPrompt,
+      structuredPrompt: structuredPrompt,
+      messages: messages,
+    );
+    final chat = await _createGemmaChat(payload.systemPrompt);
+    await _replayMessages(chat, payload.messages);
     await for (final response in chat.generateChatResponseAsync()) {
       if (response is gemma.TextResponse) {
         yield response.token;
@@ -1682,14 +1751,103 @@ class LocalModelService implements ApiAdapter {
     }
   }
 
+  @visibleForTesting
+  Map<String, Object> debugBuildGemmaPromptForTesting({
+    String? systemPrompt,
+    StructuredPrompt? structuredPrompt,
+    required List<Map<String, String>> messages,
+    int? maxPromptTokens,
+  }) {
+    final payload = _buildGemmaPrompt(
+      systemPrompt: systemPrompt,
+      structuredPrompt: structuredPrompt,
+      messages: messages,
+      maxPromptTokens: maxPromptTokens,
+    );
+    return <String, Object>{
+      'system': payload.systemPrompt,
+      'messages': payload.messages,
+    };
+  }
+
+  _GemmaPromptPayload _buildGemmaPrompt({
+    String? systemPrompt,
+    StructuredPrompt? structuredPrompt,
+    required List<Map<String, String>> messages,
+    int? maxPromptTokens,
+  }) {
+    var remaining = maxPromptTokens ?? _gemmaPromptBudget();
+    final fullSystem = structuredPrompt?.combined ?? systemPrompt ?? '';
+    final systemBudget = _systemPromptBudget(remaining);
+    final clippedSystem = _truncateToTokenBudget(
+      fullSystem,
+      systemBudget,
+      keepTail: false,
+    );
+    remaining = (remaining - TokenEstimator.estimate(clippedSystem))
+        .clamp(0, remaining)
+        .toInt();
+
+    final candidates = messages
+        .where(
+          (message) =>
+              (message['role'] ?? 'user') != 'system' &&
+              (message['content'] ?? '').trim().isNotEmpty,
+        )
+        .map((message) => Map<String, String>.from(message))
+        .toList();
+    final kept = <Map<String, String>>[];
+    for (final message in candidates.reversed) {
+      if (remaining <= 0) break;
+      final content = message['content'] ?? '';
+      final estimate = TokenEstimator.estimate(content);
+      if (estimate <= remaining) {
+        kept.add(message);
+        remaining -= estimate;
+        continue;
+      }
+      if (remaining >= 96) {
+        final clipped = _truncateToTokenBudget(
+          content,
+          remaining,
+          keepTail: true,
+        );
+        if (clipped.trim().isNotEmpty) {
+          kept.add(<String, String>{...message, 'content': clipped});
+        }
+      }
+      break;
+    }
+    return _GemmaPromptPayload(
+      systemPrompt: clippedSystem,
+      messages: kept.reversed.toList(growable: false),
+    );
+  }
+
+  int _gemmaPromptBudget() {
+    final responseReserve = (_gemmaContextSize * 0.25).round().clamp(256, 768);
+    return (_gemmaContextSize - responseReserve - 64)
+        .clamp(192, _gemmaContextSize)
+        .toInt();
+  }
+
   /// 釋放模型（省內存）
   Future<void> dispose() async {
+    if (_disposed) return;
+    _disposeRequested = true;
+    _cancelCurrentStream = true;
+    await _runInferenceExclusive(_disposeNow);
+  }
+
+  Future<void> _disposeNow() async {
+    if (_disposed) return;
     await _llamaEngine?.dispose();
     _llamaEngine = null;
     await _gemmaModel?.close();
     _gemmaModel = null;
     _loadedModelPath = null;
     _loadedModelInfo = null;
+    _disposed = true;
   }
 
   Stream<String> _sendLlamaMessageStream({
@@ -1889,17 +2047,13 @@ class LocalModelService implements ApiAdapter {
         : text.substring(0, low);
   }
 
-  Future<gemma.InferenceChat> _createGemmaChat(
-    String? systemPrompt,
-    StructuredPrompt? structuredPrompt,
-  ) async {
+  Future<gemma.InferenceChat> _createGemmaChat(String systemPrompt) async {
     final model = _gemmaModel;
     if (model == null) {
       throw Exception(L.locale == 'en' ? 'Local model not loaded' : '本地模型未加載');
     }
-    final prompt = structuredPrompt?.combined ?? systemPrompt ?? '';
     return model.createChat(
-      systemInstruction: prompt.isEmpty ? null : prompt,
+      systemInstruction: systemPrompt.isEmpty ? null : systemPrompt,
       modelType: _gemmaModelTypeForKey(_modelKey),
       isThinking: false,
     );
@@ -1942,6 +2096,16 @@ class LocalModelService implements ApiAdapter {
     }
     return '下載：$size · 運行約需 ~$estimated';
   }
+}
+
+class _GemmaPromptPayload {
+  final String systemPrompt;
+  final List<Map<String, String>> messages;
+
+  const _GemmaPromptPayload({
+    required this.systemPrompt,
+    required this.messages,
+  });
 }
 
 // ─────────────────────────────────────────────

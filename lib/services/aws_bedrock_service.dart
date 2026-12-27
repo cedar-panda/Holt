@@ -5,8 +5,10 @@ import 'package:http/http.dart' as http;
 import 'package:crypto/crypto.dart';
 import 'api_adapter.dart';
 import 'aws_event_stream.dart';
+import 'stream_transport.dart';
 import 'settings/memory_settings.dart';
 import 'token_estimator.dart';
+import 'system_context_debug.dart';
 
 /// AWS Bedrock 直連 Claude — 帶 Signature V4 簽名
 class BedrockService implements ApiAdapter {
@@ -15,6 +17,7 @@ class BedrockService implements ApiAdapter {
   final String region;
   final String modelId;
   final Duration streamIdleTimeout;
+  http.Client? _activeClient;
 
   static const String _service = 'bedrock-runtime';
   static Map<String, int> lastCacheStats = {};
@@ -31,6 +34,18 @@ class BedrockService implements ApiAdapter {
     this.streamIdleTimeout = BedrockEventStream.defaultIdleTimeout,
   });
 
+  Future<Map<String, dynamic>> debugBuildBodyForTesting({
+    required List<Map<String, String>> messages,
+    String? systemPrompt,
+    StructuredPrompt? structuredPrompt,
+  }) {
+    return _buildBody(
+      messages,
+      systemPrompt,
+      structuredPrompt: structuredPrompt,
+    );
+  }
+
   String get _endpoint =>
       'https://$_service.$region.amazonaws.com/model/$modelId/invoke';
 
@@ -43,32 +58,59 @@ class BedrockService implements ApiAdapter {
     required String model,
     String? systemPrompt,
     StructuredPrompt? structuredPrompt,
+    ApiUsageCallback? onUsage,
   }) async {
     resetCacheStats();
-    final body = await _buildBody(
-      messages,
-      systemPrompt,
-      structuredPrompt: structuredPrompt,
-    );
-    final bodyStr = jsonEncode(body);
+    final client = http.Client();
+    _activeClient?.close();
+    _activeClient = client;
+    try {
+      final body = await _buildBody(
+        messages,
+        systemPrompt,
+        structuredPrompt: structuredPrompt,
+      );
+      final bodyStr = jsonEncode(body);
 
-    final headers = _signRequest(
-      method: 'POST',
-      uri: '/model/$modelId/invoke',
-      body: bodyStr,
-    );
+      final headers = _signRequest(
+        method: 'POST',
+        uri: '/model/$modelId/invoke',
+        body: bodyStr,
+      );
 
-    final response = await http
-        .post(Uri.parse(_endpoint), headers: headers, body: bodyStr)
-        .timeout(const Duration(seconds: 180));
+      final response = await client
+          .post(Uri.parse(_endpoint), headers: headers, body: bodyStr)
+          .timeout(const Duration(seconds: 180));
 
-    if (response.statusCode != 200) {
-      throw Exception('Bedrock 錯誤 ${response.statusCode}: ${response.body}');
+      if (response.statusCode != 200) {
+        if (response.statusCode == 400 &&
+            _containsImage(messages) &&
+            VisionUnsupportedByModelException.matchesHttp400(response.body)) {
+          throw VisionUnsupportedByModelException(
+            provider: 'Amazon Bedrock',
+            model: modelId,
+            details: response.body,
+          );
+        }
+        throw Exception('Bedrock 錯誤 ${response.statusCode}: ${response.body}');
+      }
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('Bedrock 回應格式不正確');
+      }
+      final data = decoded;
+      final requestStats = _extractUsage(data, const <String, int>{});
+      onUsage?.call(ApiUsage.fromStats(requestStats));
+      final content = data['content'];
+      final firstContent = content is List && content.isNotEmpty
+          ? content.first
+          : null;
+      return firstContent is Map ? firstContent['text']?.toString() ?? '' : '';
+    } finally {
+      if (identical(_activeClient, client)) _activeClient = null;
+      client.close();
     }
-
-    final data = jsonDecode(response.body);
-    _extractUsage(data);
-    return data['content']?[0]?['text'] ?? '';
   }
 
   @override
@@ -77,53 +119,66 @@ class BedrockService implements ApiAdapter {
     required String model,
     String? systemPrompt,
     StructuredPrompt? structuredPrompt,
+    ApiUsageCallback? onUsage,
   }) async* {
     resetCacheStats();
-    final body = await _buildBody(
-      messages,
-      systemPrompt,
-      structuredPrompt: structuredPrompt,
-    );
-    final bodyStr = jsonEncode(body);
-
-    final headers = _signRequest(
-      method: 'POST',
-      uri: '/model/$modelId/invoke-with-response-stream',
-      body: bodyStr,
-    );
-
-    final request = http.Request('POST', Uri.parse(_streamEndpoint));
-    request.headers.addAll(headers);
-    request.body = bodyStr;
-
-    // client 自己開的自己關（finally），連接超時 30s 防永久轉圈
     final client = http.Client();
+    _activeClient?.close();
+    _activeClient = client;
     try {
-      final response = await client
-          .send(request)
-          .timeout(const Duration(seconds: 30));
+      final body = await _buildBody(
+        messages,
+        systemPrompt,
+        structuredPrompt: structuredPrompt,
+      );
+      final bodyStr = jsonEncode(body);
+
+      final headers = _signRequest(
+        method: 'POST',
+        uri: '/model/$modelId/invoke-with-response-stream',
+        body: bodyStr,
+      );
+
+      final request = http.Request('POST', Uri.parse(_streamEndpoint));
+      request.headers.addAll(headers);
+      request.body = bodyStr;
+
+      final response = await StreamTransport.waitForResponseStart(
+        client.send(request),
+        provider: 'Amazon Bedrock',
+      );
 
       if (response.statusCode != 200) {
         final errorBody = await response.stream.bytesToString().timeout(
           streamIdleTimeout,
         );
+        if (response.statusCode == 400 &&
+            _containsImage(messages) &&
+            VisionUnsupportedByModelException.matchesHttp400(errorBody)) {
+          throw VisionUnsupportedByModelException(
+            provider: 'Amazon Bedrock',
+            model: modelId,
+            details: errorBody,
+          );
+        }
         throw Exception('Bedrock 錯誤 ${response.statusCode}: $errorBody');
       }
 
       // HTTP body 是 binary application/vnd.amazon.eventstream。decoder 會增量
       // 組 frame、驗 prelude/message CRC、解 headers，再取出 chunk.bytes。
       // 任一壞 frame、服務端 exception 或 idle timeout 都會明確終止，不再吞錯。
+      var requestStats = <String, int>{};
       await for (final event in BedrockEventStream.decode(
         response.stream,
         idleTimeout: streamIdleTimeout,
       )) {
-        _extractUsage(event);
+        requestStats = _extractUsage(event, requestStats);
         final message = event['message'];
         if (message is Map) {
-          _extractUsage(<String, dynamic>{
+          requestStats = _extractUsage(<String, dynamic>{
             for (final entry in message.entries)
               entry.key.toString(): entry.value,
-          });
+          }, requestStats);
         }
 
         if (event['type'] == 'content_block_delta') {
@@ -132,10 +187,22 @@ class BedrockService implements ApiAdapter {
           if (text is String && text.isNotEmpty) yield text;
         }
       }
+      onUsage?.call(ApiUsage.fromStats(requestStats));
     } finally {
+      if (identical(_activeClient, client)) _activeClient = null;
       client.close();
     }
   }
+
+  @override
+  void cancelActive() {
+    final client = _activeClient;
+    _activeClient = null;
+    client?.close();
+  }
+
+  static bool _containsImage(List<Map<String, String>> messages) => messages
+      .any((message) => ApiMessageMedia.imageDataUrls(message).isNotEmpty);
 
   Future<Map<String, dynamic>> _buildBody(
     List<Map<String, String>> messages,
@@ -150,16 +217,35 @@ class BedrockService implements ApiAdapter {
     final enableCache = cacheEnabled && cacheControl != null;
 
     // ═══ 歷史統一 blocks 格式（滾動斷點需要）═══
-    final allMessages = messages
-        .map(
-          (m) => <String, dynamic>{
-            'role': m['role'],
-            'content': <Map<String, dynamic>>[
-              {'type': 'text', 'text': m['content'] ?? ''},
-            ],
-          },
-        )
-        .toList();
+    final allMessages = messages.map((m) {
+      final role = m['role'] ?? 'user';
+      final imageUrls = ApiMessageMedia.imageDataUrls(m);
+      final blocks = <Map<String, dynamic>>[];
+      if (role == 'user') {
+        for (final imageUrl in imageUrls) {
+          final media = ApiMessageMedia.splitDataUrl(imageUrl);
+          if (media == null) continue;
+          blocks.add(<String, dynamic>{
+            'type': 'image',
+            'source': <String, String>{
+              'type': 'base64',
+              'media_type': media.mimeType,
+              'data': media.base64,
+            },
+          });
+        }
+      }
+      final content = m['content'] ?? '';
+      blocks.add(<String, dynamic>{
+        'type': 'text',
+        'text': content.isNotEmpty
+            ? content
+            : imageUrls.isEmpty
+            ? ''
+            : '（用戶發送了${imageUrls.length}張圖片）',
+      });
+      return <String, dynamic>{'role': role, 'content': blocks};
+    }).toList();
 
     // ═══ 滾動 breakpoint（按模型能力決定 TTL）— 僅啟用 caching 時 ═══
     final latestUserIndex = CacheBreakpoint.latestUserIndex(allMessages);
@@ -175,46 +261,89 @@ class BedrockService implements ApiAdapter {
       );
     }
 
-    // ═══ dynamic 注入最新 user ═══
-    // 舊版把 dynamic 放在 system 尾部 → system 每輪都變，
-    // 後面所有消息的前綴跟著變，歷史永遠緩存不到。
-    // 移到最新 user 消息，system 保持純靜態。
-    if (structuredPrompt != null && structuredPrompt.dynamicPart.isNotEmpty) {
-      if (latestUserIndex >= 0) {
-        (allMessages[latestUserIndex]['content'] as List).insert(0, {
-          'type': 'text',
-          'text': structuredPrompt.dynamicPart,
-        });
-      }
-    }
-
     final body = <String, dynamic>{
       'anthropic_version': 'bedrock-2023-05-31',
       'max_tokens': 4096,
       'messages': allMessages,
     };
 
+    var runtimeTransport = '';
+    var runtimeFallback = '';
+    var cachePrefixPreserved = true;
     if (structuredPrompt != null) {
-      final systemBlock = <String, dynamic>{
-        'type': 'text',
-        'text': structuredPrompt.staticPart,
-      };
-      if (enableCache) {
-        systemBlock['cache_control'] = Map<String, String>.from(cacheControl);
+      final cacheableBlocks = structuredPrompt.cacheableParts
+          .where((part) => part.isNotEmpty)
+          .map((part) => <String, dynamic>{'type': 'text', 'text': part})
+          .toList();
+      if (enableCache && cacheableBlocks.isNotEmpty) {
+        cacheableBlocks.last['cache_control'] = Map<String, String>.from(
+          cacheControl,
+        );
       }
-      body['system'] = <Map<String, dynamic>>[systemBlock];
+      if (RuntimeContextSidecar.supportsClaudeMidConversationSystem(modelId)) {
+        final attached = RuntimeContextSidecar.appendSystemAfterLatestUser(
+          allMessages,
+          structuredPrompt.requestOnlyPart,
+        );
+        if (attached) runtimeTransport = 'claude_mid_system';
+      } else {
+        final attached =
+            RuntimeContextSidecar.appendToPreviousAssistantBeforeLatestUser(
+              allMessages,
+              structuredPrompt.requestOnlyPart,
+            );
+        if (attached) {
+          runtimeTransport = enableCache
+              ? 'assistant_state_after_cache_breakpoint'
+              : 'assistant_state';
+        } else if (RuntimeContextSidecar.appendToSystemBlocks(
+          cacheableBlocks,
+          structuredPrompt.requestOnlyPart,
+        )) {
+          runtimeTransport = 'top_level_system_fallback';
+          runtimeFallback = 'No previous assistant turn was available.';
+          cachePrefixPreserved = !enableCache || latestUserIndex <= 0;
+        }
+      }
+      body['system'] = cacheableBlocks;
     } else if (systemPrompt != null && systemPrompt.isNotEmpty) {
       body['system'] = systemPrompt;
     }
 
+    if (structuredPrompt != null) {
+      SystemContextDebug.recordChatRequest(
+        provider: 'bedrock',
+        model: modelId,
+        cacheChannel: structuredPrompt.cacheChannel,
+        sessionId: structuredPrompt.cacheSessionId,
+        transport: runtimeTransport,
+        sourceMessages: messages,
+        requestMessages: allMessages,
+        stableContext: structuredPrompt.cacheableParts.join('\n\n'),
+        liveState: structuredPrompt.liveStatePart,
+        cacheEnabled: enableCache,
+        cachePrefixPreserved: cachePrefixPreserved,
+        fallbackReason: runtimeFallback,
+        topLevelRoles: body.containsKey('system')
+            ? const <String>['system']
+            : const <String>[],
+        cacheBreakpointIndex: enableCache && latestUserIndex > 0
+            ? latestUserIndex - 1
+            : -1,
+        expectTime: structuredPrompt.liveStatePart.trim().isNotEmpty,
+      );
+    }
     return body;
   }
 
-  void _extractUsage(Map<String, dynamic> data) {
+  Map<String, int> _extractUsage(
+    Map<String, dynamic> data,
+    Map<String, int> base,
+  ) {
     final usage = data['usage'];
-    if (usage is! Map) return;
+    if (usage is! Map) return Map<String, int>.from(base);
 
-    final next = Map<String, int>.from(lastCacheStats);
+    final next = Map<String, int>.from(base);
     void update(String target, List<String> candidates) {
       for (final key in candidates) {
         final value = usage[key];
@@ -233,7 +362,8 @@ class BedrockService implements ApiAdapter {
     update('completion_tokens', const ['output_tokens', 'completion_tokens']);
     update('cache_creation', const ['cache_creation_input_tokens']);
     update('cache_read', const ['cache_read_input_tokens']);
-    lastCacheStats = next;
+    lastCacheStats = Map<String, int>.from(next);
+    return next;
   }
 
   /// AWS Signature V4 簽名

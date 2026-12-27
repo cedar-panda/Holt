@@ -4,6 +4,7 @@ import '../services/manual_summary_service.dart';
 import '../services/locale_strings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/gradient_background.dart';
+import '../widgets/themed_notice.dart';
 
 class ManualSummaryCleanScreen extends StatefulWidget {
   final String conversationId;
@@ -50,7 +51,6 @@ class _ManualSummaryCleanScreenState extends State<ManualSummaryCleanScreen> {
     }
 
     setState(() => _isSubmitting = true);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await ManualSummaryService.summarizeExcerpt(
         conversationId: widget.conversationId,
@@ -58,16 +58,12 @@ class _ManualSummaryCleanScreenState extends State<ManualSummaryCleanScreen> {
         excerpt: excerpt,
       );
       if (!mounted) return;
+      showThemedPillNotice(
+context,
+L.pick(en: 'Manual summary completed.', zhTW: '手動摘要已完成。'),
+duration: const Duration(seconds: 4),
+);
       Navigator.of(context).pop(true);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            L.pick(en: 'Manual summary completed.', zhTW: '手動摘要已完成。'),
-          ),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: YanciTheme.accent,
-        ),
-      );
     } on ManualSummaryPolicyFailure {
       if (!mounted) return;
       _showSnack(
@@ -85,13 +81,11 @@ class _ManualSummaryCleanScreenState extends State<ManualSummaryCleanScreen> {
   }
 
   void _showSnack(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(text),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: YanciTheme.accent,
-      ),
-    );
+    showThemedPillNotice(
+context,
+text,
+duration: const Duration(seconds: 4),
+);
   }
 
   @override

@@ -1,14 +1,15 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_soloud/flutter_soloud.dart';
-import 'package:http/http.dart' as http;
 import '../memory/database.dart';
-import 'settings_manager.dart';
+import 'call_audio_route_service.dart';
+import 'call_tts_failure_policy.dart';
+import 'image_description_service.dart';
 import 'tts_service.dart';
+import 'tts_synthesizer.dart';
 
 /// ═══════════════════════════════════════════════════════════
 ///  通話音頻管線 — 句子級 TTS 流水線 + SoLoud 播放（真實振幅）
@@ -17,7 +18,7 @@ import 'tts_service.dart';
 ///        → 按序排隊播放（播第 1 句時第 2 句在後台合成）
 ///
 ///  延遲從「全文 + 整段合成」降到「首句 + 首句合成」。
-///  v3 不支持 WebSocket 流式輸入，但一句一句發 HTTP 沒有限制。
+///  ElevenLabs 表現型模型以句子為單位發 HTTP TTS。
 /// ═══════════════════════════════════════════════════════════
 
 /// SoLoud 全局初始化（通話路徑專用，聊天內點播仍走 audioplayers）
@@ -36,9 +37,23 @@ class CallAudio {
 
   static Future<void> _doInit() async {
     try {
-      await SoLoud.instance.init();
-      SoLoud.instance.setVisualizationEnabled(true);
-      SoLoud.instance.setFftSmoothing(0.85);
+      // Keep the engine alive for the whole app lifetime. Re-initialising an
+      // already active native SoLoud instance while a call is starting can
+      // tear down its audio thread underneath the ringtone/TTS pipeline.
+      if (!SoLoud.instance.isInitialized) {
+        await SoLoud.instance.init();
+      }
+      // Visualization is optional. A device with a temporarily unavailable
+      // audio route must still be able to place a call without making the
+      // whole audio bootstrap fail.
+      try {
+        SoLoud.instance.setVisualizationEnabled(true);
+        SoLoud.instance.setFftSmoothing(0.85);
+      } catch (_) {}
+      // SoLoud/miniaudio may override iOS AVAudioSession category.
+      // Re-apply playAndRecord + allowBluetooth after init so TTS playback
+      // routes through Bluetooth when connected.
+      await CallAudioRouteService.configureCallAudioSession();
     } catch (_) {
       _initFuture = null; // 允許重試
       rethrow;
@@ -49,6 +64,7 @@ class CallAudio {
     if (_initFuture == null) return;
     _initFuture = null;
     SoLoud.instance.deinit();
+    await CallAudioRouteService.resetAudioSession();
   }
 }
 
@@ -56,6 +72,7 @@ class CallAudio {
 class CallAmplitude {
   AudioData? _audioData;
   Timer? _timer;
+  bool _disposed = false;
 
   /// 平滑後的振幅
   final ValueNotifier<double> level = ValueNotifier(0.0);
@@ -71,6 +88,7 @@ class CallAmplitude {
   double _synthPhase = 0;
 
   void start() {
+    if (_disposed) return;
     _audioData ??= AudioData(GetSamplesKind.wave);
     _timer?.cancel();
     _deadTicks = 0;
@@ -125,10 +143,13 @@ class CallAmplitude {
     _timer?.cancel();
     _timer = null;
     playing = false;
+    if (_disposed) return;
     level.value = 0.0;
   }
 
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     stop();
     _audioData?.dispose();
     _audioData = null;
@@ -144,23 +165,20 @@ class SentenceTtsPipeline {
   final String? conversationId;
   final String? conversationTitle;
 
+  /// 通話語言（右上角）。目前只用來給 ElevenLabs v3／v4 粵語提示。
+  final String? sttLocale;
+
   SentenceTtsPipeline({
     this.characterId,
     this.conversationId,
     this.conversationTitle,
+    this.sttLocale,
   });
 
-  // TTS 配置（start() 時解析一次）
-  String _provider = 'openai';
-  String _elModel = 'eleven_multilingual_v2';
-  String _elVoiceId = '';
-  String _elKey = '';
-  double _elStability = 0.5;
-  double _elSimilarity = 0.75;
-  String _oaVoice = 'nova';
-  String _oaKey = '';
+  // TTS 配置（start() 時解析一次，整輪每句共用；請求本身在 TtsSynthesizer）
+  TtsVoiceConfig? _voice;
 
-  bool get isV3 => _provider == 'elevenlabs' && _elModel == 'eleven_v3';
+  bool get keepsAudioTags => _voice?.keepsAudioTags ?? false;
 
   // 切句緩衝
   String _buf = '';
@@ -177,11 +195,23 @@ class SentenceTtsPipeline {
   bool _playLoopRunning = false;
   Completer<void>? _allDone;
   int _inFlight = 0;
-  // ElevenLabs free tier 併發上限 2；OpenAI TTS 放 3。
+  // ElevenLabs free tier 併發上限 2；Fish Audio 併發上限未查到，保守同 2；OpenAI TTS 放 3。
   // 播第 N 句時後面的句子已在合成，句間不等 HTTP。
-  int get _maxConcurrent => _provider == 'elevenlabs' ? 2 : 3;
+  // stitching 要求上一句「完全合成完」才能被接，所以開著時一次只合成一句；
+  // 合成通常比播放快，播第 N 句時第 N+1 句仍來得及。
+  int get _maxConcurrent => _stitching
+      ? 1
+      : _voice?.provider == TtsProviders.elevenlabs ||
+            _voice?.provider == TtsProviders.fishAudio
+      ? 2
+      : 3;
+
+  /// 本輪是否用 ElevenLabs request stitching（v4）。被拒一次就整輪關掉。
+  bool _stitching = false;
+
+  /// 已合成成功句子的 request id（按句序；失敗的句子不進來）。
+  final List<String> _stitchIds = [];
   final List<int> _pendingGenerate = [];
-  String _prevSentence = '';
 
   /// 完整音頻（存語音庫用，mp3 分段直接串接可播）
   final BytesBuilder _fullAudio = BytesBuilder(copy: false);
@@ -193,9 +223,24 @@ class SentenceTtsPipeline {
 
   /// 首句音頻開播回調（call_screen 切狀態用）
   VoidCallback? onFirstAudio;
+
+  /// 每一句真正開始出聲時回調：[text] 為該句送 TTS 的文字，
+  /// [duration] 為該段音頻長度（取不到時為 null）。字幕跟著語音走用。
+  void Function(String text, Duration? duration)? onSentencePlaying;
+
+  /// `play()` 先把音訊排進裝置輸出，實際從喇叭出聲會稍晚；字幕延後這一小段，
+  /// 不改播放速度，也不改句內按真實音檔長度分配的時間。
+  @visibleForTesting
+  static const Duration captionAudioLeadIn = Duration(milliseconds: 100);
   bool _firstAudioFired = false;
   VoidCallback? onAudioFailure;
   bool _audioFailureFired = false;
+  ValueChanged<String>? onConfigurationFailure;
+
+  /// 最近一次合成失敗的原始錯誤（信號差掛斷時寫進文字聊天窗口用）。
+  Object? lastFailure;
+  bool _configurationFailureFired = false;
+  String? _configurationFailure;
 
   // 掛斷容錯：單次 TTS 失敗只跳句，連續 ≥2 次（或整輪一聲沒出）
   // 才通報 onAudioFailure。之前一次失敗就掛斷，網路抖一下電話就沒了。
@@ -205,17 +250,9 @@ class SentenceTtsPipeline {
 
   Future<void> start() async {
     await CallAudio.ensureInit();
-    _provider = await TtsSettings.getTtsProvider();
-    if (_provider == 'elevenlabs') {
-      _elKey = await TtsSettings.getTtsElevenlabsKey();
-      _elModel = await TtsSettings.getTtsElevenlabsModel();
-      _elVoiceId = await TtsService.resolveElevenVoiceId(characterId);
-      _elStability = await TtsSettings.getTtsElevenlabsStability();
-      _elSimilarity = await TtsSettings.getTtsElevenlabsSimilarity();
-    } else {
-      _oaKey = await TtsSettings.getTtsOpenaiKey();
-      _oaVoice = await TtsService.resolveOpenaiVoice(characterId);
-    }
+    _voice = await TtsSynthesizer.resolve(characterId: characterId);
+    _stitching = _voice!.supportsStitching;
+    _stitchIds.clear();
     _buf = '';
     _sentenceIndex = 0;
     _nextToPlay = 0;
@@ -223,6 +260,8 @@ class SentenceTtsPipeline {
     _cancelled = false;
     _firstAudioFired = false;
     _audioFailureFired = false;
+    _configurationFailureFired = false;
+    _configurationFailure = null;
     _consecutiveFailures = 0;
     _anyAudioOk = false;
     _audioBySentence.clear();
@@ -230,7 +269,6 @@ class SentenceTtsPipeline {
     _pendingGenerate.clear();
     _fullAudio.clear();
     _spokenText = '';
-    _prevSentence = '';
     _allDone = Completer<void>();
   }
 
@@ -250,6 +288,82 @@ class SentenceTtsPipeline {
   ];
   static const _softBreak = ['，', ','];
 
+  /// 第一句遇到逗號、可朗讀字數達到這個值就先送 TTS，不等句號。
+  /// 第一聲的等待＝模型吐到第一個切點＋第一段合成；ElevenLabs v4 開
+  /// stitching 時一次只合成一句，第一段越短，越早出聲。
+  @visibleForTesting
+  static const int firstClauseMinLength = 6;
+
+  @visibleForTesting
+  static int sentenceThresholdForIndex(int sentenceIndex) =>
+      switch (sentenceIndex) {
+        0 => 4,
+        1 => 12,
+        _ => 26,
+      };
+
+  /// 英文句號只在後面跟空白時才算句尾：「3.5」「...」中間的點不切。
+  /// 流式時句號剛好落在緩衝末尾先不切，等下一個字到了再判斷；
+  /// 整段結束時 finish() 會把剩下的全部送出。
+  static bool _isSentenceEnd(String text, int i) {
+    final ch = text[i];
+    if (_sentenceEnd.contains(ch)) return true;
+    if (ch != '.') return false;
+    return i + 1 < text.length && text[i + 1].trim().isEmpty;
+  }
+
+  /// 聲音標籤最長算到這裡；超過就當成普通的方括號，免得一個沒收尾的
+  /// `[` 讓後面整段都不敢切。
+  static const int _maxTagLength = 60;
+
+  /// 這個位置是不是在 `[softly, almost whispering]` 中間。
+  static bool _insideTag(String text, int i) {
+    final open = text.lastIndexOf('[', i);
+    return open >= 0 &&
+        i - open <= _maxTagLength &&
+        text.lastIndexOf(']', i) < open;
+  }
+
+  /// 這一段該切在哪個字；還不到時候回傳 -1。
+  ///
+  /// 標籤不算字數、也不在標籤中間切：不然 `[softly, …]` 會從逗號斷成兩半被
+  /// 唸出來，單獨一行的 `[sighs]` 會自成一句、因為沒有可唸的字被丟掉。
+  @visibleForTesting
+  static int nextCut(String text, int sentenceIndex) {
+    int spokenLength(String value) =>
+        TtsService.spokenCaption(value).runes.length;
+
+    final minLen = sentenceThresholdForIndex(sentenceIndex);
+    for (var i = 0; i < text.length; i++) {
+      if (!_isSentenceEnd(text, i) || _insideTag(text, i)) continue;
+      if (spokenLength(text.substring(0, i + 1)) < minLen) continue;
+      // 連續標點（如「……」「！？」）一起帶走
+      var end = i;
+      while (end + 1 < text.length &&
+          (_sentenceEnd.contains(text[end + 1]) ||
+              _softBreak.contains(text[end + 1]))) {
+        end++;
+      }
+      return end;
+    }
+    // 第一句：還沒句號但已有夠長的子句 → 在第一個合格逗號先切。
+    if (sentenceIndex == 0) {
+      for (var i = 0; i < text.length; i++) {
+        if (!_softBreak.contains(text[i]) || _insideTag(text, i)) continue;
+        if (spokenLength(text.substring(0, i + 1)) >= firstClauseMinLength) {
+          return i;
+        }
+      }
+    }
+    // 太長沒句號 → 逗號斷
+    if (spokenLength(text) > (sentenceIndex == 0 ? 60 : 100)) {
+      for (var i = text.length - 1; i >= 20; i--) {
+        if (_softBreak.contains(text[i]) && !_insideTag(text, i)) return i;
+      }
+    }
+    return -1;
+  }
+
   void pushText(String delta) {
     if (_cancelled || _finished) return;
     _buf += delta;
@@ -258,36 +372,10 @@ class SentenceTtsPipeline {
 
   void _trySplit() {
     while (true) {
-      // 首句 4 字即切搶首音；後續句湊滿 30 字再切——
-      // 之前「首句之後全部等 finish() 整段轉」會在首句播完後空窗一大段
-      // （等整段 LLM + 整段 TTS），流暢度就是死在這裡。
-      // 湊長 + 邊流邊切 + 併發預合成 = 首音快、句間不空窗、請求數也少。
-      final first = _sentenceIndex == 0;
-      final minLen = first ? 4 : 30;
-      int cut = -1;
-      for (int i = 0; i < _buf.length; i++) {
-        final ch = _buf[i];
-        if (_sentenceEnd.contains(ch) && i + 1 >= minLen) {
-          // 連續標點（如「……」「！？」）一起帶走
-          int j = i;
-          while (j + 1 < _buf.length &&
-              (_sentenceEnd.contains(_buf[j + 1]) ||
-                  _softBreak.contains(_buf[j + 1]))) {
-            j++;
-          }
-          cut = j;
-          break;
-        }
-      }
-      // 太長沒句號 → 逗號斷
-      if (cut == -1 && _buf.length > (first ? 60 : 100)) {
-        for (int i = _buf.length - 1; i >= 20; i--) {
-          if (_softBreak.contains(_buf[i])) {
-            cut = i;
-            break;
-          }
-        }
-      }
+      final trimmedLeft = _buf.trimLeft();
+      if (trimmedLeft.length != _buf.length) _buf = trimmedLeft;
+      if (_buf.isEmpty) return;
+      final cut = nextCut(_buf, _sentenceIndex);
       if (cut == -1) return;
       final sentence = _buf.substring(0, cut + 1).trim();
       _buf = _buf.substring(cut + 1);
@@ -296,12 +384,16 @@ class SentenceTtsPipeline {
   }
 
   void _dispatch(String sentence) {
-    // 送 TTS 的文本：v3 保留 [tag]（模型靠它控制語氣），其他模型剝除
+    // 送 TTS 的文本：v3/v4 保留 [tag]，其他模型剝除。
     final speech = TtsService.extractSpeechContent(
-      sentence,
-      keepAudioTags: isV3,
+      keepsAudioTags
+          ? sentence
+          : sentence.replaceAll(TtsService.voiceStripTagRe, ''),
+      keepAudioTags: keepsAudioTags,
     );
-    if (speech.trim().isEmpty) return;
+    if (speech.trim().isEmpty || !TtsService.hasSpeakableContent(speech)) {
+      return;
+    }
     final idx = _sentenceIndex++;
     _totalSentences = _sentenceIndex;
     _textBySentence[idx] = speech;
@@ -327,21 +419,36 @@ class SentenceTtsPipeline {
       return;
     }
     final text = _textBySentence[idx]!;
-    final prev = _prevSentence;
-    _prevSentence = text;
     try {
-      Uint8List bytes;
-      if (_provider == 'elevenlabs') {
-        bytes = await _elevenGenerate(text, previousText: prev);
-      } else {
-        bytes = await _openaiGenerate(text);
-      }
+      final locale = sttLocale;
+      final bytes = await TtsSynthesizer.synthesize(
+        _voice!,
+        text,
+        languageCode: locale == null
+            ? null
+            : TtsSynthesizer.elevenlabsLanguageFor(locale),
+        previousRequestIds: _stitching
+            ? List<String>.of(_stitchIds)
+            : const <String>[],
+        onRequestId: _stitching ? _stitchIds.add : null,
+        onStitchRejected: () {
+          debugPrint('通話 TTS：stitching 被拒，本輪改回獨立合成');
+          _stitching = false;
+          _stitchIds.clear();
+        },
+      );
       _audioBySentence[idx] = _cancelled ? null : bytes;
       _consecutiveFailures = 0;
     } catch (e) {
       debugPrint('通話 TTS 第 $idx 句失敗: $e');
+      lastFailure = e;
       _audioBySentence[idx] = null; // 失敗跳過，不卡整條流水線
-      _recordFailure();
+      if (e is CallTtsConfigurationException) {
+        _configurationFailure ??= e.message;
+        _notifyConfigurationFailure();
+      } else {
+        _recordFailure();
+      }
     }
   }
 
@@ -357,65 +464,12 @@ class SentenceTtsPipeline {
     onAudioFailure?.call();
   }
 
-  Future<Uint8List> _elevenGenerate(
-    String text, {
-    String previousText = '',
-  }) async {
-    if (_elKey.isEmpty) throw Exception('ElevenLabs API Key 未設定');
-    if (_elVoiceId.isEmpty) throw Exception('ElevenLabs Voice ID 未設定');
-    final resp = await http
-        .post(
-          Uri.parse(
-            'https://api.elevenlabs.io/v1/text-to-speech/$_elVoiceId'
-            '?output_format=mp3_44100_128',
-          ),
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'audio/mpeg',
-            'xi-api-key': _elKey,
-          },
-          body: jsonEncode({
-            'text': text,
-            'model_id': _elModel.isEmpty ? 'eleven_multilingual_v2' : _elModel,
-            // previous_text 拼接會讓部分模型直接回 400——正是「第一句有聲、
-            // 第二句起 400」的元兇（首句沒 prev 才活）。語氣連貫是小事、能出聲
-            // 才是大事，整個拿掉，不再賭型號。
-            'voice_settings': {
-              'stability': _elStability,
-              'similarity_boost': _elSimilarity,
-            },
-          }),
-        )
-        .timeout(const Duration(seconds: 30));
-    if (resp.statusCode != 200) {
-      // 帶上 body——ElevenLabs 的 400 會在 body 裡寫明真正原因，
-      // 別只丟個裸狀態碼，下次還得猜。
-      throw Exception('ElevenLabs ${resp.statusCode}: ${resp.body}');
-    }
-    return resp.bodyBytes;
-  }
-
-  Future<Uint8List> _openaiGenerate(String text) async {
-    if (_oaKey.isEmpty) throw Exception('OpenAI TTS API Key 未設定');
-    final resp = await http
-        .post(
-          Uri.parse('https://api.openai.com/v1/audio/speech'),
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer $_oaKey',
-          },
-          body: jsonEncode({
-            'model': 'tts-1',
-            'voice': _oaVoice.isEmpty ? 'nova' : _oaVoice,
-            'input': text.length > 4096 ? text.substring(0, 4096) : text,
-            'response_format': 'mp3',
-          }),
-        )
-        .timeout(const Duration(seconds: 30));
-    if (resp.statusCode != 200) {
-      throw Exception('OpenAI TTS ${resp.statusCode}');
-    }
-    return resp.bodyBytes;
+  void _notifyConfigurationFailure() {
+    if (_cancelled || _configurationFailureFired) return;
+    final reason = _configurationFailure;
+    if (reason == null) return;
+    _configurationFailureFired = true;
+    onConfigurationFailure?.call(reason);
   }
 
   // ═══ 按序播放 ═══
@@ -443,13 +497,14 @@ class SentenceTtsPipeline {
         }
         speaking.value = true;
         amplitude.start();
-        await _playBytes(bytes);
+        await _playBytes(bytes, text);
       }
     } finally {
       _playLoopRunning = false;
       final allGenerated =
           _finished && _pendingGenerate.isEmpty && _inFlight == 0;
-      if (_cancelled || (allGenerated && _nextToPlay >= _totalSentences)) {
+      if (!_disposed &&
+          (_cancelled || (allGenerated && _nextToPlay >= _totalSentences))) {
         amplitude.stop();
         speaking.value = false;
         if (!(_allDone?.isCompleted ?? true)) _allDone?.complete();
@@ -460,8 +515,10 @@ class SentenceTtsPipeline {
   SoundHandle? _currentHandle;
   AudioSource? _currentSource;
 
-  Future<void> _playBytes(Uint8List bytes) async {
+  Future<void> _playBytes(Uint8List bytes, String text) async {
     AudioSource? source;
+    Timer? monitor;
+    Timer? captionStartTimer;
     var registered = false; // source 是否已掛到 _currentSource（cancel 可見）
     try {
       if (_cancelled) return;
@@ -475,24 +532,55 @@ class SentenceTtsPipeline {
       _currentSource = source;
       registered = true;
       _currentHandle = SoLoud.instance.play(source);
+      Duration? length;
+      try {
+        length = SoLoud.instance.getLength(source);
+      } catch (_) {
+        length = null;
+      }
+      final sentenceCallback = onSentencePlaying;
+      if (sentenceCallback != null) {
+        final handle = _currentHandle!;
+        captionStartTimer = Timer(captionAudioLeadIn, () {
+          if (_cancelled || !identical(_currentHandle, handle)) return;
+          try {
+            if (!SoLoud.instance.getIsValidVoiceHandle(handle)) return;
+          } catch (_) {
+            return;
+          }
+          sentenceCallback(text, length);
+        });
+      }
       _anyAudioOk = true;
       _consecutiveFailures = 0;
       amplitude.playing = true;
 
       final done = Completer<void>();
-      Timer.periodic(const Duration(milliseconds: 50), (timer) {
-        if (_currentHandle == null ||
-            !SoLoud.instance.getIsValidVoiceHandle(_currentHandle!)) {
+      monitor = Timer.periodic(const Duration(milliseconds: 50), (timer) {
+        try {
+          final handle = _currentHandle;
+          if (handle == null ||
+              !SoLoud.instance.getIsValidVoiceHandle(handle)) {
+            timer.cancel();
+            if (!done.isCompleted) done.complete();
+          }
+        } catch (_) {
+          // The engine may be unavailable during a fast route change or app
+          // teardown. Treat it as the end of this sentence; never let a timer
+          // callback call the native bridge after the engine is gone.
           timer.cancel();
           if (!done.isCompleted) done.complete();
         }
       });
 
       await done.future.timeout(const Duration(seconds: 90), onTimeout: () {});
+      monitor.cancel();
     } catch (e) {
       debugPrint('通話播放失敗: $e');
       _recordFailure();
     } finally {
+      monitor?.cancel();
+      captionStartTimer?.cancel();
       // 統一清理：正常播完、播放中拋異常、cancelled 三條路都走這裡，
       // source 不再洩漏。cancel() 若已接管 dispose（_currentSource 已易主/
       // 清空），這裡就不重複 dispose。
@@ -512,7 +600,7 @@ class SentenceTtsPipeline {
 
   /// LLM 流結束後調用；等全部句子播完
   Future<void> finish() async {
-    if (_finished) return;
+    if (_finished || _disposed) return;
     _finished = true;
     final rest = _buf.trim();
     _buf = '';
@@ -525,7 +613,10 @@ class SentenceTtsPipeline {
     }
     await _allDone?.future;
     // 有內容卻整輪一聲沒播出來 = 真信號差（單句失敗跳過不算）
-    if (!_cancelled && _totalSentences > 0 && !_anyAudioOk) {
+    if (!_cancelled &&
+        _configurationFailure == null &&
+        _totalSentences > 0 &&
+        !_anyAudioOk) {
       _notifyAudioFailure();
     }
     await _saveToLibrary();
@@ -535,8 +626,12 @@ class SentenceTtsPipeline {
   Future<void> cancel() async {
     _cancelled = true;
     _pendingGenerate.clear();
-    amplitude.stop();
-    speaking.value = false;
+    if (!_disposed) {
+      amplitude.stop();
+      speaking.value = false;
+    } else {
+      amplitude.playing = false;
+    }
     // 先摘引用再 dispose：_playBytes 的 finally 以 _currentSource 判斷
     // 清理歸屬，摘掉後那邊就不會對同一個 source 重複 dispose。
     final handle = _currentHandle;
@@ -544,7 +639,7 @@ class SentenceTtsPipeline {
     _currentHandle = null;
     _currentSource = null;
     try {
-      if (handle != null) {
+      if (handle != null && SoLoud.instance.getIsValidVoiceHandle(handle)) {
         await SoLoud.instance.stop(handle);
       }
       if (source != null) {
@@ -554,12 +649,16 @@ class SentenceTtsPipeline {
     if (!(_allDone?.isCompleted ?? true)) _allDone?.complete();
   }
 
-  void dispose() {
+  Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
-    unawaited(cancel());
-    amplitude.dispose();
-    speaking.dispose();
+    // Mark disposed before cancellation so late playback/fetch callbacks do
+    // not write into disposed notifiers. The native source cleanup itself is
+    // still awaited by the asynchronous cancellation path.
+    await cancel().whenComplete(() {
+      amplitude.dispose();
+      speaking.dispose();
+    });
   }
 
   Future<void> _saveToLibrary() async {
@@ -625,7 +724,9 @@ class RingtonePlayer {
     _handle = null;
     _source = null;
     try {
-      if (handle != null) await SoLoud.instance.stop(handle);
+      if (handle != null && SoLoud.instance.getIsValidVoiceHandle(handle)) {
+        await SoLoud.instance.stop(handle);
+      }
       if (source != null) await SoLoud.instance.disposeSource(source);
     } catch (_) {}
   }
@@ -651,11 +752,17 @@ class CallContextLoader {
         conversationId,
         limit: limit,
       );
-      return tail
-          .where((m) => m.text.trim().isNotEmpty)
-          .map(
-            (m) => {'role': m.isUser ? 'user' : 'assistant', 'content': m.text},
+      await ImageDescriptionService.awaitPendingForConversation(tail);
+      final refreshed = await DatabaseHelper.getMessages(
+        conversationId,
+        limit: limit,
+      );
+      return refreshed
+          .where(
+            (message) =>
+                message.text.trim().isNotEmpty || message.imagePaths.isNotEmpty,
           )
+          .map((m) => m.toPromptHistoryEntry())
           .toList();
     } catch (_) {
       return [];

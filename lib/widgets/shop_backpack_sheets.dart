@@ -1,7 +1,8 @@
 import 'dart:io';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import '../memory/database.dart';
 import '../services/marriage_service.dart';
 import '../services/settings_manager.dart';
@@ -11,6 +12,9 @@ import '../services/locale_strings.dart';
 import '../theme/app_theme.dart';
 import 'marriage_cert_card.dart';
 import 'pixel_art_editor.dart';
+import 'managed_text_controllers.dart';
+import 'shell_coin_icon.dart';
+import '../theme/holt_page_transitions.dart';
 
 // ════════════════════════════════════════════════════════════════════
 // 商店 Bottom Sheet
@@ -23,6 +27,7 @@ class ShopBottomSheet extends StatefulWidget {
   final ShopMode mode;
   final String? targetCharId;
   final String? pendingScopeId;
+  final String userPersonaId;
 
   /// giftPending 模式：durable reservation 建立後回傳聊天頁。
   final void Function(PendingGiftReservation reservation)? onGiftPending;
@@ -38,6 +43,7 @@ class ShopBottomSheet extends StatefulWidget {
     this.mode = ShopMode.normal,
     this.targetCharId,
     this.pendingScopeId,
+    this.userPersonaId = 'default',
     this.onGiftPending,
     this.inviteCharName,
     this.onInviteBrowse,
@@ -87,7 +93,7 @@ class _ShopBottomSheetState extends State<ShopBottomSheet>
   }
 
   Future<void> _openPixelArtEditor() async {
-    final result = await showDialog<String>(
+    final result = await showHoltDialog<String>(
       context: context,
       builder: (_) => const PixelArtEditor(),
     );
@@ -97,103 +103,125 @@ class _ShopBottomSheetState extends State<ShopBottomSheet>
   }
 
   Future<void> _processNewItem(String imagePath) async {
-    final nameController = TextEditingController();
-    final priceController = TextEditingController(text: '100');
     bool autoRemoveBackground = false;
+    final temporary = await getTemporaryDirectory();
+    final transientPaths = <String>{
+      if (p.isWithin(temporary.path, imagePath)) imagePath,
+    };
 
-    if (!mounted) return;
+    try {
+      if (!mounted) return;
 
-    final bool? confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setStateDialog) => _ThemedDialog(
-          title: L.pick(en: 'Upload new item', zhTW: '上傳新商品'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: YanciTheme.accent.withValues(alpha: 0.3),
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Image.file(
-                  File(imagePath),
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.none,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _ThemedTextField(
-                controller: nameController,
-                hint: L.pick(en: 'Item name', zhTW: '商品名稱'),
-              ),
-              const SizedBox(height: 8),
-              _ThemedTextField(
-                controller: priceController,
-                hint: L.pick(en: 'Shell price', zhTW: '貝殼價格'),
-                keyboardType: TextInputType.number,
-              ),
-              const SizedBox(height: 8),
-              Row(
+      final result = await showHoltDialog<({String name, String price})>(
+        context: context,
+        builder: (ctx) => ManagedTextControllers(
+          initialValues: const <String>['', '100'],
+          builder: (ctx, controllers) => StatefulBuilder(
+            builder: (ctx, setStateDialog) => _ThemedDialog(
+              title: L.pick(en: 'Upload new item', zhTW: '上傳新商品'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Checkbox(
-                    value: autoRemoveBackground,
-                    onChanged: (v) =>
-                        setStateDialog(() => autoRemoveBackground = v ?? false),
-                    activeColor: YanciTheme.accent,
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: YanciTheme.accent.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.file(
+                      File(imagePath),
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.none,
+                    ),
                   ),
-                  Text(
-                    L.pick(
-                      en: 'Remove background automatically (white to transparent)',
-                      zhTW: '自動去背（白底轉透明）',
-                    ),
-                    style: TextStyle(
-                      color: YanciTheme.textSecondary,
-                      fontSize: 14,
-                    ),
+                  const SizedBox(height: 16),
+                  _ThemedTextField(
+                    controller: controllers[0],
+                    hint: L.pick(en: 'Item name', zhTW: '商品名稱'),
+                  ),
+                  const SizedBox(height: 8),
+                  _ThemedTextField(
+                    controller: controllers[1],
+                    hint: L.pick(en: 'Shell price', zhTW: '貝殼價格'),
+                    keyboardType: TextInputType.number,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Checkbox(
+                        value: autoRemoveBackground,
+                        onChanged: (v) => setStateDialog(
+                          () => autoRemoveBackground = v ?? false,
+                        ),
+                        activeColor: YanciTheme.accent,
+                      ),
+                      Text(
+                        L.pick(
+                          en: 'Remove background automatically (white to transparent)',
+                          zhTW: '自動去背（白底轉透明）',
+                        ),
+                        style: TextStyle(
+                          color: YanciTheme.textSecondary,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+              confirmLabel: L.pick(en: 'Add', zhTW: '新增'),
+              onConfirm: () => Navigator.of(
+                ctx,
+              ).pop((name: controllers[0].text, price: controllers[1].text)),
+              onCancel: () => Navigator.of(ctx).pop(),
+            ),
           ),
-          confirmLabel: L.pick(en: 'Add', zhTW: '新增'),
-          onConfirm: () => Navigator.of(ctx).pop(true),
-          onCancel: () => Navigator.of(ctx).pop(false),
         ),
-      ),
-    );
+      );
 
-    if (confirm == true) {
-      final finalName = nameController.text.trim().isEmpty
-          ? L.pick(en: 'Custom item', zhTW: '自定義商品')
-          : nameController.text.trim();
-      setState(() => _isLoading = true);
+      if (result != null) {
+        final finalName = result.name.trim().isEmpty
+            ? L.pick(en: 'Custom item', zhTW: '自定義商品')
+            : result.name.trim();
+        setState(() => _isLoading = true);
 
-      String finalImagePath = imagePath;
-      if (autoRemoveBackground) {
-        final processedPath = await ImageService.removeWhiteBackground(
-          imagePath,
+        String finalImagePath = imagePath;
+        if (autoRemoveBackground) {
+          final processedPath = await ImageService.removeWhiteBackground(
+            imagePath,
+          );
+          if (processedPath != null) {
+            finalImagePath = processedPath;
+            if (p.isWithin(temporary.path, processedPath)) {
+              transientPaths.add(processedPath);
+            }
+          }
+        }
+
+        await ShopService.addShopItem(
+          name: finalName,
+          description: '',
+          price: int.tryParse(result.price) ?? 100,
+          type: 'non_consumable',
+          category: '預設',
+          sortOrder: 0,
+          imageSourcePath: finalImagePath,
         );
-        if (processedPath != null) {
-          finalImagePath = processedPath;
+        await _loadItems();
+      }
+    } finally {
+      for (final path in transientPaths) {
+        try {
+          final file = File(path);
+          if (await file.exists()) await file.delete();
+        } catch (_) {
+          // Temporary shop artwork is best-effort cleanup only.
         }
       }
-
-      await ShopService.addShopItem(
-        name: finalName,
-        description: '',
-        price: int.tryParse(priceController.text) ?? 100,
-        type: 'non_consumable',
-        category: '預設',
-        sortOrder: 0,
-        imageSourcePath: finalImagePath,
-      );
-      await _loadItems();
     }
   }
 
@@ -232,115 +260,103 @@ class _ShopBottomSheetState extends State<ShopBottomSheet>
             ),
           ),
           // ── Header ──
-          ClipRRect(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(24, 14, 16, 14),
-                color: YanciTheme.glassInputBg.withValues(alpha: 0.3),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Container(
+            padding: const EdgeInsets.fromLTRB(24, 14, 16, 14),
+            color: YanciTheme.glassInputBg.withValues(alpha: 0.3),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.storefront_rounded,
-                              color: YanciTheme.accent,
-                              size: 22,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              L.pick(en: 'Shell Shop', zhTW: '貝殼商店'),
-                              style: YanciTheme.headingMedium.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        // ═══ 邀請同逛膠囊（聊天內打開時顯示）═══
-                        if (widget.inviteCharName != null &&
-                            widget.onInviteBrowse != null) ...[
-                          const SizedBox(height: 6),
-                          GestureDetector(
-                            onTap: () {
-                              final cb = widget.onInviteBrowse;
-                              Navigator.of(context).pop();
-                              cb?.call();
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: YanciTheme.accent.withValues(
-                                  alpha: 0.10,
-                                ),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: YanciTheme.accent.withValues(
-                                    alpha: 0.30,
-                                  ),
-                                  width: 0.6,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.group_add_rounded,
-                                    size: 13,
-                                    color: YanciTheme.accent.withValues(
-                                      alpha: 0.9,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    L.pick(
-                                      en: 'Invite ${widget.inviteCharName} to browse together',
-                                      zhTW:
-                                          '邀請 ${widget.inviteCharName} 一起逛',
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: YanciTheme.accent.withValues(
-                                        alpha: 0.9,
-                                      ),
-                                      fontFamily: YanciTheme.fontFamily,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
                     Row(
                       children: [
-                        _HeaderIconButton(
-                          icon: Icons.brush_rounded,
-                          tooltip: L.pick(en: 'Canvas', zhTW: '畫布'),
-                          onPressed: _openPixelArtEditor,
+                        Icon(
+                          Icons.storefront_rounded,
+                          color: YanciTheme.accent,
+                          size: 22,
                         ),
-                        const SizedBox(width: 6),
-                        _HeaderIconButton(
-                          icon: Icons.add_photo_alternate_outlined,
-                          tooltip: L.pick(
-                            en: 'Upload custom pixel art',
-                            zhTW: '上傳自定義像素圖',
+                        const SizedBox(width: 8),
+                        Text(
+                          L.pick(en: 'Shell Shop', zhTW: '貝殼商店'),
+                          style: YanciTheme.headingMedium.copyWith(
+                            fontWeight: FontWeight.bold,
                           ),
-                          onPressed: _addNewItem,
                         ),
                       ],
+                    ),
+                    // ═══ 邀請同逛膠囊（聊天內打開時顯示）═══
+                    if (widget.inviteCharName != null &&
+                        widget.onInviteBrowse != null) ...[
+                      const SizedBox(height: 6),
+                      GestureDetector(
+                        onTap: () {
+                          final cb = widget.onInviteBrowse;
+                          Navigator.of(context).pop();
+                          cb?.call();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: YanciTheme.accent.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: YanciTheme.accent.withValues(alpha: 0.30),
+                              width: 0.6,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.group_add_rounded,
+                                size: 13,
+                                color: YanciTheme.accent.withValues(alpha: 0.9),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                L.pick(
+                                  en: 'Invite ${widget.inviteCharName} to browse together',
+                                  zhTW: '邀請 ${widget.inviteCharName} 一起逛',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: YanciTheme.accent.withValues(
+                                    alpha: 0.9,
+                                  ),
+                                  fontFamily: YanciTheme.fontFamily,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                Row(
+                  children: [
+                    _HeaderIconButton(
+                      icon: Icons.brush_rounded,
+                      tooltip: L.pick(en: 'Canvas', zhTW: '畫布'),
+                      onPressed: _openPixelArtEditor,
+                    ),
+                    const SizedBox(width: 6),
+                    _HeaderIconButton(
+                      icon: Icons.add_photo_alternate_outlined,
+                      tooltip: L.pick(
+                        en: 'Upload custom pixel art',
+                        zhTW: '上傳自定義像素圖',
+                      ),
+                      onPressed: _addNewItem,
                     ),
                   ],
                 ),
-              ),
+              ],
             ),
           ),
           // ── Content ──
@@ -399,7 +415,7 @@ class _ShopBottomSheetState extends State<ShopBottomSheet>
   Future<void> _handleBuy(ShopItem item) async {
     // ═══ 聊天送禮：僅扣款 → 掛起，發送時才入對方背包，取消可退 ═══
     if (widget.mode == ShopMode.giftPending) {
-      final confirm = await showDialog<bool>(
+      final confirm = await showHoltDialog<bool>(
         context: context,
         builder: (ctx) => _ThemedDialog(
           title: L.pick(en: 'Confirm gift', zhTW: '送禮確認'),
@@ -423,6 +439,7 @@ class _ShopBottomSheetState extends State<ShopBottomSheet>
         scopeId: scopeId,
         targetCharacterId: targetCharId,
         item: item,
+        userPersonaId: widget.userPersonaId,
       );
       if (!mounted) return;
       if (reservation != null) {
@@ -460,7 +477,7 @@ class _ShopBottomSheetState extends State<ShopBottomSheet>
         ? L.pick(en: 'Buy and gift', zhTW: '購買並贈送')
         : L.pick(en: 'Buy', zhTW: '購買');
 
-    final confirm = await showDialog<bool>(
+    final confirm = await showHoltDialog<bool>(
       context: context,
       builder: (ctx) => _ThemedDialog(
         title: title,
@@ -485,6 +502,7 @@ class _ShopBottomSheetState extends State<ShopBottomSheet>
         item.id,
         targetOwnerId: targetId,
         givenBy: giverName,
+        userPersonaId: widget.userPersonaId,
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -505,7 +523,7 @@ class _ShopBottomSheetState extends State<ShopBottomSheet>
   }
 
   Future<void> _handleDelete(ShopItem item) async {
-    final confirm = await showDialog<bool>(
+    final confirm = await showHoltDialog<bool>(
       context: context,
       builder: (ctx) => _ThemedDialog(
         title: L.pick(en: 'Confirm deletion', zhTW: '刪除確認'),
@@ -547,6 +565,7 @@ class _ShopBottomSheetState extends State<ShopBottomSheet>
 
 class BackpackBottomSheet extends StatefulWidget {
   final String ownerId;
+  final String userPersonaId;
   final String? pendingScopeId;
   final String? targetCharId;
 
@@ -556,6 +575,7 @@ class BackpackBottomSheet extends StatefulWidget {
   const BackpackBottomSheet({
     super.key,
     required this.ownerId,
+    this.userPersonaId = 'default',
     this.pendingScopeId,
     this.targetCharId,
     this.onGiftOut,
@@ -618,7 +638,7 @@ class _BackpackBottomSheetState extends State<BackpackBottomSheet>
 
   /// user 背包物品操作：八折回收 / 送出（聊天內才有）
   Future<void> _showItemActions(BackpackItem item) async {
-    final action = await showDialog<String>(
+    final action = await showHoltDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
         backgroundColor: YanciTheme.surfacePanel,
@@ -671,7 +691,10 @@ class _BackpackBottomSheetState extends State<BackpackBottomSheet>
       ),
     );
     if (action == 'sell') {
-      final refund = await ShopService.sellUserItem(item);
+      final refund = await ShopService.sellUserItem(
+        item,
+        userPersonaId: widget.userPersonaId,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -751,80 +774,72 @@ class _BackpackBottomSheetState extends State<BackpackBottomSheet>
             ),
           ),
           // ── Header ──
-          ClipRRect(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(24, 14, 24, 14),
-                color: YanciTheme.glassInputBg.withValues(alpha: 0.3),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Container(
+            padding: const EdgeInsets.fromLTRB(24, 14, 24, 14),
+            color: YanciTheme.glassInputBg.withValues(alpha: 0.3),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.backpack_rounded,
-                          color: YanciTheme.accent,
-                          size: 22,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          L.pick(
-                            en: widget.ownerId == 'user'
-                                ? 'My Backpack'
-                                : 'Character Backpack',
-                            zhTW: widget.ownerId == 'user' ? '我的背包' : '角色背包',
-                          ),
-                          style: YanciTheme.headingMedium.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
+                    Icon(
+                      Icons.backpack_rounded,
+                      color: YanciTheme.accent,
+                      size: 22,
                     ),
-                    // ── Item count badge ──
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
+                    const SizedBox(width: 8),
+                    Text(
+                      L.pick(
+                        en: widget.ownerId == 'user'
+                            ? 'My Backpack'
+                            : 'Character Backpack',
+                        zhTW: widget.ownerId == 'user' ? '我的背包' : '角色背包',
                       ),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            YanciTheme.accent.withValues(alpha: 0.15),
-                            YanciTheme.accentLight.withValues(alpha: 0.08),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: YanciTheme.accent.withValues(alpha: 0.25),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.inventory_2_rounded,
-                            size: 13,
-                            color: YanciTheme.accent,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            L.pick(
-                              en: '$totalCount items',
-                              zhTW: '$totalCount 件',
-                            ),
-                            style: YanciTheme.bodySmall.copyWith(
-                              color: YanciTheme.accent,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
+                      style: YanciTheme.headingMedium.copyWith(
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ],
                 ),
-              ),
+                // ── Item count badge ──
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        YanciTheme.accent.withValues(alpha: 0.15),
+                        YanciTheme.accentLight.withValues(alpha: 0.08),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: YanciTheme.accent.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.inventory_2_rounded,
+                        size: 13,
+                        color: YanciTheme.accent,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        L.pick(en: '$totalCount items', zhTW: '$totalCount 件'),
+                        style: YanciTheme.bodySmall.copyWith(
+                          color: YanciTheme.accent,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
           // ── 結婚證（簽署後常駐背包頂部）──
@@ -1046,11 +1061,7 @@ class _ShopItemCardState extends State<_ShopItemCard> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Image.asset(
-                              'assets/images/shell_coin.png',
-                              width: 13,
-                              height: 13,
-                            ),
+                            ShellCoinIcon(size: 13),
                             const SizedBox(width: 3),
                             Text(
                               '${item.price}',
@@ -1176,7 +1187,7 @@ class _BackpackItemCard extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          // 「杯子-昭昭送的」；自己買的無後綴
+          // 「杯子-小禾送的」；自己買的無後綴
           item.displayName.isEmpty
               ? L.pick(en: 'Unknown item', zhTW: '未知物品')
               : item.displayName,
@@ -1297,23 +1308,22 @@ class _ThemedDialog extends StatelessWidget {
       backgroundColor: Colors.transparent,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: YanciTheme.surfacePanel.withValues(alpha: 0.95),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: YanciTheme.accent.withValues(alpha: 0.15),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.3),
-                  blurRadius: 20,
-                ),
-              ],
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: YanciTheme.surfacePanel.withValues(alpha: 0.95),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: YanciTheme.accent.withValues(alpha: 0.15),
             ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.3),
+                blurRadius: 20,
+              ),
+            ],
+          ),
+          child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

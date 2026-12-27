@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
+import 'package:flutter/foundation.dart';
+import '../models/context_mode.dart';
 import '../services/locale_strings.dart';
 
 import 'database.dart';
@@ -152,6 +154,28 @@ class EmotionPoint {
 }
 
 class EmotionCoordinates {
+  // ─────────────────────────────────────────────
+  // 情緒範圍：RP 是平行時空，每條故事線各一份情緒，日常一份。
+  // 不改表結構——character_id 欄位在 RP 時存「角色id#rp:故事線」。
+  // ─────────────────────────────────────────────
+
+  static const String rpScopeMark = '#rp:';
+
+  /// 日常 → 角色 id；RP → 角色 id#rp:故事線 id。
+  static String scopeId(
+    String characterId,
+    ContextMode mode,
+    String continuityId,
+  ) {
+    if (mode != ContextMode.rp) return characterId;
+    final line = continuityId.trim().isEmpty ? 'main' : continuityId.trim();
+    return '$characterId$rpScopeMark$line';
+  }
+
+  /// 從範圍 ID 取回真正的角色 id（查訊息等非情緒表時用）。
+  static String baseCharacterId(String scopeId) =>
+      scopeId.split(rpScopeMark).first;
+
   // ─────────────────────────────────────────────
   // 可調參數
   // ─────────────────────────────────────────────
@@ -308,6 +332,10 @@ class EmotionCoordinates {
       'CREATE INDEX IF NOT EXISTS idx_emo_char '
       'ON emotion_points(character_id, status)',
     );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_emo_char_type_time '
+      'ON emotion_points(character_id, type, created_at DESC)',
+    );
 
     // V2 新增：grudge_sealed 表（不動主 memories schema）
     await db.execute('''
@@ -328,6 +356,31 @@ class EmotionCoordinates {
     );
 
     _tableEnsured = true;
+  }
+
+  /// Removes settled points after the retention window so per-message decay
+  /// and sliding averages do not keep scanning an ever-growing graveyard.
+  static Future<int> startupMaintenance(
+    String characterId, {
+    int retentionDays = 90,
+  }) async {
+    await _ensureTable();
+    final cutoff = DateTime.now()
+        .subtract(Duration(days: retentionDays))
+        .toIso8601String();
+    final db = await DatabaseHelper.database;
+    final removed = await db.delete(
+      'emotion_points',
+      // 同時清理該角色所有 RP 故事線範圍的過期點。
+      where:
+          "(character_id = ? OR character_id LIKE ?) "
+          "AND status != 'active' AND created_at < ?",
+      whereArgs: [characterId, '$characterId$rpScopeMark%', cutoff],
+    );
+    if (removed > 0) {
+      debugPrint('Emotion maintenance removed $removed expired points');
+    }
+    return removed;
   }
 
   // ── 交叉影響常數 ──
@@ -534,7 +587,10 @@ class EmotionCoordinates {
     int touched = 0;
 
     // 安全感閒置衰減的錨點：最後一次真的聊過的時間
-    final lastChatAt = await DatabaseHelper.getLastMessageTime(characterId);
+    // 訊息表沒有範圍 ID，要用真正的角色 id 查。
+    final lastChatAt = await DatabaseHelper.getLastMessageTime(
+      baseCharacterId(characterId),
+    );
 
     // ── 預計算交互衰減參數 ──
     final safetyAvg = await slidingAverage(
@@ -906,6 +962,7 @@ class EmotionCoordinates {
       return L.pick(
         en: 'You can barely control your tone now… this is not an act; it has genuinely reached that point.',
         zhTW: '你現在很難控制語氣……這不是表演，是真的到了',
+        zhCN: '你现在很难控制语气……这不是表演，是真的到了',
       );
     } else if (barLevel >= kGrudgeTriggerMid) {
       return L.pick(
@@ -1031,26 +1088,26 @@ class EmotionCoordinates {
 
   /// V2 座標約定 prompt（工具清單式）
   ///
-  /// 語言分支鐵律（docs/cache完整攻略指南）：zh_TW 分支文本逐字節不動；
-  /// 維度名是解析端要匹配的枚舉值，英文版也必須讓模型輸出中文維度名。
+  /// 儲存層始終使用繁中 canonical key；模型可依介面語言輸出三語維度名，
+  /// 解析時統一正規化，因此不需要遷移既有情緒資料。
   static String abilityPrompt() {
     if (L.locale == 'en') {
       return '''■ Emotion
-  <emo>dimension|x,y|intensity|note</emo>
+  {"type":"emotion.record","arguments":{"dimension":"Security","x":0,"y":0,"intensity":35,"note":""}}
   Log your inner shifts whenever this turn touched you — not just major events. Emotion points are not long-term memory; don't wait for something memo-worthy.
-  Dimensions (write these Chinese labels verbatim): 安全感／慾望／愜意／負面情緒／戲謔
+  Dimensions (use exactly one of these labels): Security / Desire / Comfort / Negative emotion / Banter
   X: -100 to +100 (unpleasant → pleasant), Y: -100 to +100 (calm → aroused)
   Intensity 0~100: small ripple 15~35, noticeable 35~60, strongly moved 60~84, only bone-deep moments reach 85+. Rate honestly, no exaggeration.
   Note rules: 85+ write the triggering context, 60~84 at most two keywords, below 60 may be empty.
-  慾望 caps at 80. Multiple coexisting emotions may take multiple tags, usually 1~2. If stable, skip.
+  Desire caps at 80. Multiple coexisting emotions may take multiple tags, usually 1~2. If stable, skip.
 
-  <emo_resolve>dimension</emo_resolve>
-  Use when an emotion is truly resolved (it passed, you made up, it released). Dimension in Chinese as above.''';
+  {"type":"emotion.resolve","arguments":{"dimension":"Security"}}
+  Use when an emotion is truly resolved (it passed, you made up, it released). Use the English dimension labels above.''';
     }
     return L.pick(
       en: '',
       zhTW: '''■ 情緒
-  <emo>維度|x,y|濃度|備註</emo>
+  {"type":"emotion.record","arguments":{"dimension":"安全感","x":0,"y":0,"intensity":35,"note":""}}
   用來記錄你這一輪被觸動後的內在波動，不只重大事件。情緒打點不是長期記憶，不需要等到值得寫 memo 才用。
   維度：安全感／慾望／愜意／負面情緒／戲謔
   X：-100 到 +100（不愉快 → 愉快），Y：-100 到 +100（平靜 → 激動）
@@ -1058,8 +1115,19 @@ class EmotionCoordinates {
   備註規則：85+ 寫觸發語境，60~84 最多兩個關鍵詞，60 以下可以留空。
   慾望上限 80。多情緒並存可打多個，通常 1~2 個就夠。穩定沒變就不打。
 
-  <emo_resolve>維度</emo_resolve>
+  {"type":"emotion.resolve","arguments":{"dimension":"安全感"}}
   當一份情緒被真實化解（事過了、和好了、釋放了）時使用。''',
+      zhCN: '''■ 情绪
+  {"type":"emotion.record","arguments":{"dimension":"安全感","x":0,"y":0,"intensity":35,"note":""}}
+  用来记录你这一轮被触动后的内在波动，不只重大事件。情绪打点不是长期记忆，不需要等到值得写 memo 才用。
+  维度：安全感／欲望／惬意／负面情绪／戏谑
+  X：-100 到 +100（不愉快 → 愉快），Y：-100 到 +100（平静 → 激动）
+  浓度 0~100：小波动 15~35，日常明显 35~60，明显上头 60~84，刻骨的才 85+。按真实强度打，不夸张。
+  备注规则：85+ 写触发语境，60~84 最多两个关键词，60 以下可以留空。
+  欲望上限 80。多情绪并存可打多个，通常 1~2 个就够。稳定没变就不打。
+
+  {"type":"emotion.resolve","arguments":{"dimension":"安全感"}}
+  当一份情绪被真实化解（事过了、和好了、释放了）时使用。''',
     );
   }
 
@@ -1156,11 +1224,27 @@ class EmotionCoordinates {
           worst.note,
         );
         lastPointLog.add(
-          '🔒 grudge_sealed #$memoryId（負面${worst.concentration.round()}%）',
+          L.pick(
+            en:
+                '🔒 grudge sealed #$memoryId '
+                '(negative ${worst.concentration.round()}%)',
+            zhTW: '🔒 舊帳封存 #$memoryId（負面 ${worst.concentration.round()}%）',
+            zhCN: '🔒 旧账封存 #$memoryId（负面 ${worst.concentration.round()}%）',
+          ),
         );
       }
     }
 
+    return out.trim();
+  }
+
+  /// 情緒模組關閉時，只移除模型可能輸出的協定標籤，不讀寫情緒資料。
+  static String stripReply(String text) {
+    var out = text.replaceAll(_emoRe, '').replaceAll(_resolveRe, '');
+    out = out.replaceAllMapped(
+      _toolCallsRe,
+      (m) => _stripEmotionToolCalls(m.group(0)!),
+    );
     return out.trim();
   }
 
@@ -1254,9 +1338,11 @@ class EmotionCoordinates {
     // 顯示 clamp 後的值（依戀上限50，慾望上限80）
     final cap = kDimensionCaps[parsed.type] ?? 100.0;
     final displayC = parsed.concentration.clamp(0, cap).round();
+    final dimension = displayDimension(parsed.type);
     lastPointLog.add(
-      '📍 打點 ${parsed.type}(${parsed.x.round()},${parsed.y.round()}) $displayC%'
-      '${parsed.concentration > cap ? ' (cap${cap.round()})' : ''}'
+      '${L.pick(en: '📍 Recorded', zhTW: '📍 打點', zhCN: '📍 打点')} '
+      '$dimension(${parsed.x.round()},${parsed.y.round()}) $displayC%'
+      '${parsed.concentration > cap ? ' (${L.pick(en: 'cap', zhTW: '上限', zhCN: '上限')} ${cap.round()})' : ''}'
       '${memoryId != null ? ' ⇢#$memoryId' : ''}',
     );
     return point;
@@ -1305,7 +1391,15 @@ class EmotionCoordinates {
         resolvedCount++;
       }
       if (resolvedCount > 0) {
-        lastPointLog.add('🌊 消解 慾望 80%（$resolvedCount 點，留 20%）');
+        lastPointLog.add(
+          L.pick(
+            en:
+                '🌊 Resolved 80% of Desire '
+                '($resolvedCount points, 20% retained)',
+            zhTW: '🌊 消解慾望 80%（$resolvedCount 點，保留 20%）',
+            zhCN: '🌊 消解欲望 80%（$resolvedCount 点，保留 20%）',
+          ),
+        );
       }
       return;
     }
@@ -1317,7 +1411,15 @@ class EmotionCoordinates {
       where: "character_id = ? AND type = ? AND status = 'active'",
       whereArgs: [characterId, type],
     );
-    if (n > 0) lastPointLog.add('🌊 消解 $type（$n 點）');
+    if (n > 0) {
+      lastPointLog.add(
+        L.pick(
+          en: '🌊 Resolved ${displayDimension(type)} ($n points)',
+          zhTW: '🌊 消解${displayDimension(type)}（$n 點）',
+          zhCN: '🌊 消解${displayDimension(type)}（$n 点）',
+        ),
+      );
+    }
   }
 
   static Iterable<String> _toolCallUnits(String block) {
@@ -1501,13 +1603,14 @@ class EmotionCoordinates {
                 : (v >= 30
                       ? L.pick(en: 'noticeable', zhTW: '明顯')
                       : L.pick(en: 'faint', zhTW: '微弱')));
-      tones.add('${_displayDimension(d)} $word');
+      tones.add('${displayDimension(d)} $word');
     }
     if (tones.isNotEmpty) {
       lines.add(
         L.pick(
           en: 'Undertone: ${tones.join(', ')}',
           zhTW: '底色：${tones.join('、')}',
+          zhCN: '底色：${tones.join('、')}',
         ),
       );
     }
@@ -1519,13 +1622,14 @@ class EmotionCoordinates {
     final recent = points
         .where((p) => p.createdAt.isAfter(cutoff))
         .take(6)
-        .map((p) => '${_displayDimension(p.type)} ${p.concentration.round()}')
+        .map((p) => '${displayDimension(p.type)} ${p.concentration.round()}')
         .toList();
     if (recent.isNotEmpty) {
       lines.add(
         L.pick(
           en: 'Recent shifts: ${recent.join(', ')}',
           zhTW: '近期波動：${recent.join('、')}',
+          zhCN: '近期波动：${recent.join('、')}',
         ),
       );
     }
@@ -1572,13 +1676,13 @@ class EmotionCoordinates {
 
   /// Prompt-only display name. Persistence and parsing always use the
   /// canonical Traditional Chinese dimension keys above.
-  static String _displayDimension(String canonical) {
+  static String displayDimension(String canonical) {
     return switch (canonical) {
-      '安全感' => L.pick(en: 'Security', zhTW: '安全感'),
-      '慾望' => L.pick(en: 'Desire', zhTW: '慾望'),
-      '愜意' => L.pick(en: 'Comfort', zhTW: '愜意'),
-      '負面情緒' => L.pick(en: 'Negative emotion', zhTW: '負面情緒'),
-      '戲謔' => L.pick(en: 'Banter', zhTW: '戲謔'),
+      '安全感' => L.pick(en: 'Security', zhTW: '安全感', zhCN: '安全感'),
+      '慾望' => L.pick(en: 'Desire', zhTW: '慾望', zhCN: '欲望'),
+      '愜意' => L.pick(en: 'Comfort', zhTW: '愜意', zhCN: '惬意'),
+      '負面情緒' => L.pick(en: 'Negative emotion', zhTW: '負面情緒', zhCN: '负面情绪'),
+      '戲謔' => L.pick(en: 'Banter', zhTW: '戲謔', zhCN: '戏谑'),
       _ => canonical,
     };
   }

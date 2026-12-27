@@ -4,7 +4,7 @@
 
 - Flutter: 3.44.2 (`c9a6c484230f8b5e408ec57be1ef71dee1e77020`)
 - Engine: `77e2e94772b6eb43759e34ed1ad7da4674e19cab`
-- Packages: 148
+- Packages: 194
 
 | Package | Version | Scope | License summary | Status |
 |---|---:|---|---|---|
@@ -12,7 +12,7 @@
 | `app_links_linux` | `1.0.3` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
 | `app_links_platform_interface` | `2.0.3` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
 | `app_links_web` | `1.0.4` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
-| `archive` | `4.0.9` | transitive | BSD-2-Clause, MIT | VERIFIED_LOCAL_COPY |
+| `archive` | `4.0.9` | direct main | BSD-2-Clause, MIT | VERIFIED_LOCAL_COPY |
 | `args` | `2.7.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `async` | `2.13.1` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `audioplayers` | `6.8.1` | direct main | MIT | VERIFIED_LOCAL_COPY |
@@ -24,14 +24,19 @@
 | `audioplayers_windows` | `4.4.1` | transitive | MIT | VERIFIED_LOCAL_COPY |
 | `background_downloader` | `9.5.5` | direct main | BSD-3-Clause, MIT | VERIFIED_LOCAL_COPY |
 | `boolean_selector` | `2.1.2` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
-| `characters` | `1.4.1` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `characters` | `1.4.1` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `checked_yaml` | `2.0.4` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `cli_util` | `0.4.2` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `clock` | `1.1.2` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
 | `code_assets` | `1.0.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `collection` | `1.19.1` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `cross_file` | `0.3.5+2` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `crypto` | `3.0.7` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `cryptography` | `2.9.0` | direct main | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `csslib` | `1.0.2` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `cupertino_icons` | `1.0.9` | direct main | MIT | VERIFIED_LOCAL_COPY |
 | `dart_sentencepiece_tokenizer` | `1.3.2` | transitive | MIT | VERIFIED_LOCAL_COPY |
+| `dbus` | `0.8.0` | transitive | MPL-2.0 | VERIFIED_LOCAL_COPY |
 | `dinja` | `1.0.0` | transitive | MIT | VERIFIED_LOCAL_COPY |
 | `fake_async` | `1.3.3` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
 | `ffi` | `2.2.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
@@ -44,8 +49,23 @@
 | `fixnum` | `1.1.1` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `flame` | `1.37.0` | direct main | MIT | VERIFIED_LOCAL_COPY |
 | `flutter` | `0.0.0` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `flutter_foreground_task` | `8.17.0` | direct main | MIT | VERIFIED_LOCAL_COPY |
 | `flutter_gemma` | `0.16.5` | direct main | MIT | VERIFIED_LOCAL_COPY |
+| `flutter_inappwebview` | `6.1.5` | direct main | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `flutter_inappwebview_android` | `1.1.3` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `flutter_inappwebview_internal_annotations` | `1.3.0` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `flutter_inappwebview_ios` | `1.1.2` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `flutter_inappwebview_macos` | `1.1.2` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `flutter_inappwebview_platform_interface` | `1.3.0+1` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `flutter_inappwebview_web` | `1.1.2` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `flutter_inappwebview_windows` | `0.6.0` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `flutter_launcher_icons` | `0.14.4` | direct dev | MIT | VERIFIED_LOCAL_COPY |
 | `flutter_lints` | `6.0.0` | direct dev | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `flutter_local_notifications` | `22.3.3` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `flutter_local_notifications_linux` | `8.0.2` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `flutter_local_notifications_platform_interface` | `12.2.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `flutter_local_notifications_web` | `1.0.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `flutter_local_notifications_windows` | `3.1.1` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `flutter_localizations` | `0.0.0` | direct main | BSD-3-Clause | INHERITED_FROM_FLUTTER_SDK |
 | `flutter_markdown` | `0.7.7+1` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `flutter_plugin_android_lifecycle` | `2.0.35` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
@@ -58,10 +78,12 @@
 | `flutter_soloud` | `4.0.12` | direct main | MIT | VERIFIED_LOCAL_COPY |
 | `flutter_test` | `0.0.0` | direct dev | BSD-3-Clause | INHERITED_FROM_FLUTTER_SDK |
 | `flutter_web_plugins` | `0.0.0` | transitive | BSD-3-Clause | INHERITED_FROM_FLUTTER_SDK |
+| `flutter_widget_from_html_core` | `0.17.2` | direct main | MIT | VERIFIED_LOCAL_COPY |
 | `gal` | `2.3.2` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `glob` | `2.1.3` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `gtk` | `2.2.0` | transitive | MPL-2.0 | VERIFIED_LOCAL_COPY |
 | `hooks` | `1.0.3` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `html` | `0.15.6` | transitive | MIT | VERIFIED_LOCAL_COPY |
 | `http` | `1.6.0` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `http_parser` | `4.1.2` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `image` | `4.9.1` | direct main | Apache-2.0, BSD-3-Clause, MIT | VERIFIED_LOCAL_COPY |
@@ -86,11 +108,13 @@
 | `llamadart_llama_cpp_flutter` | `0.0.7` | direct main | MIT | VERIFIED_LOCAL_COPY |
 | `local_hnsw` | `1.0.0` | transitive | MIT | VERIFIED_LOCAL_COPY |
 | `logging` | `1.3.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `lpinyin` | `2.0.3` | direct main | BSD-2-Clause | VERIFIED_LOCAL_COPY |
 | `markdown` | `7.3.1` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `matcher` | `0.12.19` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `material_color_utilities` | `0.13.0` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
 | `meta` | `1.18.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `mime` | `2.0.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `mobile_scanner` | `7.5.0` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `mutex` | `3.1.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `native_toolchain_c` | `0.18.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `ordered_set` | `8.0.0` | transitive | MIT | VERIFIED_LOCAL_COPY |
@@ -107,7 +131,18 @@
 | `plugin_platform_interface` | `2.1.8` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `posix` | `6.5.0` | transitive | MIT | VERIFIED_LOCAL_COPY |
 | `pub_semver` | `2.2.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `qr` | `4.0.0` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `record` | `6.2.1` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `record_android` | `1.5.2` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `record_ios` | `1.2.1` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `record_linux` | `1.3.1` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `record_macos` | `1.2.2` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `record_platform_interface` | `1.6.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `record_use` | `0.6.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `record_web` | `1.3.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `record_windows` | `1.0.7` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `sensors_plus` | `7.1.1` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `sensors_plus_platform_interface` | `2.0.2` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `share_plus` | `12.0.2` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `share_plus_platform_interface` | `6.1.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `shared_preferences` | `2.5.5` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
@@ -117,6 +152,16 @@
 | `shared_preferences_platform_interface` | `2.4.2` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `shared_preferences_web` | `2.4.3` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `shared_preferences_windows` | `2.4.1` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `sherpa_onnx` | `1.13.5` | direct main | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `sherpa_onnx_android_arm64` | `1.13.5` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `sherpa_onnx_android_armeabi` | `1.13.5` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `sherpa_onnx_android_x86` | `1.13.5` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `sherpa_onnx_android_x86_64` | `1.13.5` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `sherpa_onnx_ios` | `1.13.5` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `sherpa_onnx_linux` | `1.13.5` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `sherpa_onnx_macos` | `1.13.5` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `sherpa_onnx_web` | `1.13.5` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
+| `sherpa_onnx_windows` | `1.13.5` | transitive | Apache-2.0 | VERIFIED_LOCAL_COPY |
 | `sky_engine` | `0.0.0` | transitive | COMPOSITE-FLUTTER-ENGINE-NOTICES | VERIFIED_LOCAL_COMPOSITE_NOTICES |
 | `source_span` | `1.10.2` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `speech_to_text` | `7.4.0` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
@@ -125,7 +170,7 @@
 | `sqflite` | `2.4.3` | direct main | BSD-2-Clause | VERIFIED_LOCAL_COPY |
 | `sqflite_android` | `2.4.3` | transitive | BSD-2-Clause | VERIFIED_LOCAL_COPY |
 | `sqflite_common` | `2.5.11` | transitive | BSD-2-Clause | VERIFIED_LOCAL_COPY |
-| `sqflite_common_ffi` | `2.4.2` | direct dev | BSD-2-Clause | VERIFIED_LOCAL_COPY |
+| `sqflite_common_ffi` | `2.4.2` | direct main | BSD-2-Clause | VERIFIED_LOCAL_COPY |
 | `sqflite_darwin` | `2.4.3+1` | transitive | BSD-2-Clause | VERIFIED_LOCAL_COPY |
 | `sqflite_platform_interface` | `2.4.1` | transitive | BSD-2-Clause | VERIFIED_LOCAL_COPY |
 | `sqlite3` | `3.3.3` | transitive | MIT | VERIFIED_LOCAL_COPY |
@@ -135,6 +180,7 @@
 | `synchronized` | `3.4.1` | transitive | MIT | VERIFIED_LOCAL_COPY |
 | `term_glyph` | `1.2.2` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `test_api` | `0.7.11` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
+| `timezone` | `0.11.2` | transitive | BSD-2-Clause | VERIFIED_LOCAL_COPY |
 | `typed_data` | `1.4.0` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `url_launcher` | `6.3.2` | direct main | BSD-3-Clause | VERIFIED_LOCAL_COPY |
 | `url_launcher_android` | `6.3.32` | transitive | BSD-3-Clause | VERIFIED_LOCAL_COPY |

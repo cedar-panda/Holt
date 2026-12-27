@@ -1,25 +1,64 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../services/locale_strings.dart';
+import '../widgets/adaptive_sheet.dart';
 import '../widgets/gradient_background.dart';
 import '../memory/database.dart';
+import '../memory/spider_web_layers.dart';
 
 import '../services/token_estimator.dart';
 import '../models/memory.dart';
+import '../models/context_mode.dart';
+import '../services/settings/context_mode_settings.dart';
 import '../services/settings_manager.dart';
+import '../services/memory_curation_service.dart';
+import '../services/memory_date_prefix.dart';
+import '../services/memory_vector_recall_service.dart';
 import '../widgets/spider_web_graph_view.dart';
+import 'group_memory_circle_screen.dart';
+import '../widgets/memory_layer_rail.dart';
+import '../widgets/memory_capsule_tab_bar.dart';
+import '../widgets/memory_list_tile.dart';
+import '../widgets/memory_screen_header.dart';
+import '../widgets/memory_archive_fab.dart';
+import '../widgets/memory_search_field.dart';
+import '../widgets/memory_review_tab.dart';
 import '../widgets/memory_summary_tab.dart';
+import '../widgets/themed_notice.dart';
+import '../widgets/managed_text_controllers.dart';
+import '../services/memory_guard_service.dart';
+import '../services/memory_trigger_policy.dart';
+import '../services/spider_web_state_service.dart';
+import '../widgets/faded_scroll_body.dart';
+import '../widgets/saved_memory_sheet.dart';
+import '../widgets/dissolve_out.dart';
+import '../theme/holt_page_transitions.dart';
+
+part 'memory_screen_dialogs.dart';
+part 'memory_screen_curation.dart';
+part 'memory_screen_links.dart';
+part 'memory_screen_archive.dart';
 
 /// 記憶庫頁面 — V2：扁平列表 + 浮動回收站
 class MemoryScreen extends StatefulWidget {
   final String characterId;
   final int initialTab;
+  final int? initialSourceMessageId;
+  final ContextMode? contextMode;
+  final String continuityId;
+  final String? scopeLabel;
 
   const MemoryScreen({
     super.key,
     this.characterId = 'default',
     this.initialTab = 0,
+    this.initialSourceMessageId,
+    this.contextMode,
+    this.continuityId = 'main',
+    this.scopeLabel,
   });
 
   @override
@@ -29,16 +68,49 @@ class MemoryScreen extends StatefulWidget {
 class _MemoryScreenState extends State<MemoryScreen>
     with SingleTickerProviderStateMixin {
   List<Memory> _memories = [];
+  List<Memory> _graphMemories = [];
   List<Map<String, dynamic>> _spiderLinks = [];
+  List<SpiderWebLayerPlan> _layers = [];
+  int _activeLayerIndex = 0;
   int _archivedCount = 0;
   int _totalTokens = 0;
   late String _characterId;
   bool _loading = true;
   bool _isSpiderWebEnabled = false;
-  bool _isGraphView = true;
+  // 條目是日常查找與整理的主要入口；蛛網保留為使用者主動切換的視圖。
+  bool _isGraphView = false;
+  int _memorySendLimit = MemorySettings.defaultMemorySendLimit;
 
-  int _tabIndex = 0; // 0=記憶庫, 1=摘要
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
+  List<Memory> _searchResults = [];
+  bool _searching = false;
+  final Set<int> _selectedMemoryIds = {};
+  final Set<int> _dissolvingMemoryIds = {};
+  bool _selectionMode = false;
+  bool _curationRunning = false;
+  int _curationCompletedBatches = 0;
+  int _curationTotalBatches = 0;
+  bool _resumableCurationJob = false;
+  Map<int, SpiderWebNodePosition> _savedNodePositions = {};
+  Set<String> _spiderActiveDateKeys = const <String>{};
+
+  int _tabIndex = 0; // 0=記憶庫, 1=待確認, 2=摘要
+  int? _reviewSourceMessageId;
+  int _reviewTotal = 0;
+  int _reviewUnread = 0;
   bool _summaryModified = false;
+  bool _allowResultPop = false;
+
+  bool get _rpStorylineScope => widget.contextMode == ContextMode.rp;
+  bool get _spiderWebAvailable => _isSpiderWebEnabled && !_rpStorylineScope;
+
+  /// 這個角色記得的群記憶有沒有；有才在操作列放「群聊記憶」入口。
+  bool _hasGroupMemories = false;
+
+  int get _suggestedRelationCount => _spiderLinks
+      .where((link) => link['status']?.toString() == 'suggested')
+      .length;
 
   // 回收站氣泡動畫
   late AnimationController _archiveAnimCtrl;
@@ -47,7 +119,8 @@ class _MemoryScreenState extends State<MemoryScreen>
   void initState() {
     super.initState();
     _characterId = widget.characterId;
-    _tabIndex = widget.initialTab == 1 ? 1 : 0;
+    _tabIndex = widget.initialTab.clamp(0, 2);
+    _reviewSourceMessageId = widget.initialSourceMessageId;
     _archiveAnimCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 250),
@@ -57,6 +130,8 @@ class _MemoryScreenState extends State<MemoryScreen>
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
     _archiveAnimCtrl.dispose();
     super.dispose();
   }
@@ -65,11 +140,20 @@ class _MemoryScreenState extends State<MemoryScreen>
     if (_characterId == 'default') {
       _characterId = await UserSettings.getActiveCharacterId();
     }
+    _hasGroupMemories =
+        (await DatabaseGroupChatsExtension.getGroupMemoriesRememberedBy(
+          _characterId,
+        )).isNotEmpty;
     final char = await DatabaseHelper.getCharacter(_characterId);
     if (char != null) {
       _isSpiderWebEnabled = (char['is_spider_web_enabled'] as int? ?? 0) == 1;
     }
-    _loadMemories();
+    _memorySendLimit = await MemorySettings.getMemorySendLimit();
+    _savedNodePositions = await SpiderWebStateService.loadPositions(
+      _characterId,
+    );
+    await _loadMemories();
+    if (!_rpStorylineScope) await _restoreCurationJob();
   }
 
   Future<String> _bucket() async =>
@@ -77,19 +161,43 @@ class _MemoryScreenState extends State<MemoryScreen>
 
   Future<void> _loadMemories() async {
     final bucket = await _bucket();
-    final permanent = await DatabaseHelper.getPermanentMemories(
-      bucket,
-      characterId: _characterId,
-    );
-    final allActive = await DatabaseHelper.getActiveMemories(
-      bucket,
-      characterId: _characterId,
-    );
+    final modes = widget.contextMode == null
+        ? const <ContextMode>[ContextMode.daily, ContextMode.rp]
+        : <ContextMode>[widget.contextMode!];
+    final permanentGroups = await Future.wait<List<Memory>>([
+      for (final mode in modes)
+        DatabaseHelper.getPermanentMemories(
+          bucket,
+          characterId: _characterId,
+          contextMode: mode,
+          continuityId: mode == ContextMode.rp ? widget.continuityId : 'main',
+        ),
+    ]);
+    final activeGroups = await Future.wait<List<Memory>>([
+      for (final mode in modes)
+        DatabaseHelper.getActiveMemories(
+          bucket,
+          characterId: _characterId,
+          contextMode: mode,
+          continuityId: mode == ContextMode.rp ? widget.continuityId : 'main',
+        ),
+    ]);
+    final permanent = permanentGroups.expand((group) => group).toList();
+    final allActive = activeGroups.expand((group) => group).toList();
     final archived = await DatabaseHelper.getArchivedCount(
       characterId: _characterId,
+      contextMode: widget.contextMode,
+      continuityId: widget.continuityId,
     );
+    final activeDateKeys = _spiderWebAvailable
+        ? await DatabaseHelper.getCharacterActiveDateKeys(_characterId)
+        : const <String>{};
     final links = await DatabaseHelper.getSpiderWebLinks(_characterId);
-
+    final reviewCounts = await MemoryGuardService.counts(
+      _characterId,
+      contextMode: widget.contextMode,
+      continuityId: widget.continuityId,
+    );
     // 合併去重（permanent 可能跟 allActive 重疊）
     final seen = <int>{};
     final merged = <Memory>[];
@@ -97,6 +205,16 @@ class _MemoryScreenState extends State<MemoryScreen>
       if (m.id != null && !seen.add(m.id!)) continue;
       merged.add(m);
     }
+    final graphMemories = _spiderWebAvailable
+        ? await DatabaseHelper.getAllActiveMemories(
+            characterId: _characterId,
+            contextMode: ContextMode.daily,
+          )
+        : merged;
+    final layers = SpiderWebLayerPlanner.build(
+      memories: graphMemories,
+      links: links,
+    );
 
     int tokens = 0;
     for (final m in merged) {
@@ -105,115 +223,107 @@ class _MemoryScreenState extends State<MemoryScreen>
       );
     }
 
+    // 搜尋結果是另一份清單，要一起重讀，刪掉或改過的才不會留在結果裡。
+    final keyword = _searchController.text.trim();
+    final searchResults = keyword.isEmpty
+        ? const <Memory>[]
+        : await _searchMemories(keyword);
+
     if (!mounted) return;
     setState(() {
+      if (_searchController.text.trim() == keyword) {
+        _searchResults = searchResults;
+      }
       _memories = merged;
+      _graphMemories = graphMemories;
       _spiderLinks = links;
+      _spiderActiveDateKeys = activeDateKeys;
+      _layers = layers;
+      if (_layers.isEmpty) {
+        _activeLayerIndex = 0;
+      } else {
+        _activeLayerIndex = _activeLayerIndex.clamp(0, _layers.length - 1);
+      }
       _archivedCount = archived;
       _totalTokens = tokens;
+      _reviewTotal = reviewCounts.total;
+      _reviewUnread = reviewCounts.unread;
+      final activeIds = graphMemories
+          .map((memory) => memory.id)
+          .whereType<int>()
+          .toSet();
+      _selectedMemoryIds.removeWhere((id) => !activeIds.contains(id));
+      final visibleIds = merged.map((memory) => memory.id).whereType<int>();
+      _dissolvingMemoryIds.removeWhere((id) => !visibleIds.contains(id));
       _loading = false;
     });
+  }
+
+  Future<void> _dissolveAway(Set<int> ids) async {
+    setState(() => _dissolvingMemoryIds.addAll(ids));
+    await Future<void>.delayed(DissolveOut.duration);
+  }
+
+  Future<void> _restoreCurationJob() async {
+    final job = await SpiderWebStateService.loadCurationJob(_characterId);
+    if (job == null || !job.canResume || !mounted) return;
+    final allActive = await DatabaseHelper.getAllActiveMemories(
+      characterId: _characterId,
+    );
+    if (!mounted) return;
+    final activeIds = allActive
+        .map((memory) => memory.id)
+        .whereType<int>()
+        .toSet();
+    final resumable = job.memoryIds.where(activeIds.contains).toSet();
+    if (resumable.length < 2) {
+      await SpiderWebStateService.clearCurationJob(_characterId);
+      return;
+    }
+    setState(() {
+      _isGraphView = false;
+      _selectionMode = true;
+      _resumableCurationJob = true;
+      _selectedMemoryIds
+        ..clear()
+        ..addAll(resumable);
+    });
+  }
+
+  Future<void> _refreshReviewCounts() async {
+    final counts = await MemoryGuardService.counts(
+      _characterId,
+      contextMode: widget.contextMode,
+      continuityId: widget.continuityId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _reviewTotal = counts.total;
+      _reviewUnread = counts.unread;
+    });
+  }
+
+  void _selectTab(int index) {
+    if (_tabIndex == index) return;
+    final shouldDiscardPendingJob = !_curationRunning;
+    setState(() {
+      _tabIndex = index;
+      _selectionMode = false;
+      _resumableCurationJob = false;
+      _selectedMemoryIds.clear();
+    });
+    // Switching tabs must not erase an in-flight model job. If the app is
+    // interrupted before the request returns, the ids remain recoverable and
+    // the next visit offers an explicit manual retry instead of spending
+    // tokens again by itself.
+    if (shouldDiscardPendingJob) {
+      unawaited(SpiderWebStateService.clearCurationJob(_characterId));
+    }
   }
 
   // ═══════════════════════════════════
   // 手動寫入記憶
   // ═══════════════════════════════════
-
-  void _showAddMemoryDialog() {
-    final categoryCtrl = TextEditingController(
-      text: L.pick(en: 'Important Event', zhTW: '重要事件'),
-    );
-    final contentCtrl = TextEditingController();
-    final triggersCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: YanciTheme.surfacePanel,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          L.pick(en: 'Write a memory', zhTW: '寫入記憶'),
-          style: YanciTheme.headingMedium,
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: categoryCtrl,
-                style: YanciTheme.bodyText,
-                decoration: InputDecoration(
-                  labelText: L.pick(
-                    en: 'Category',
-                    zhTW: '類別（情緒/關係/偏好/約定/習慣/重要事件）',
-                  ),
-                  labelStyle: YanciTheme.bodySmall,
-                ),
-              ),
-              TextField(
-                controller: contentCtrl,
-                maxLines: 3,
-                style: YanciTheme.bodyText,
-                decoration: InputDecoration(
-                  labelText: L.pick(
-                    en: 'Content ("I" = char, "you" = user)',
-                    zhTW: '內容（「我」= 角色，「你」= 用戶）',
-                  ),
-                  labelStyle: YanciTheme.bodySmall,
-                ),
-              ),
-              TextField(
-                controller: triggersCtrl,
-                style: YanciTheme.bodyText,
-                decoration: InputDecoration(
-                  labelText: L.pick(
-                    en: 'Triggers (comma separated, optional)',
-                    zhTW: '觸發詞（逗號分隔，可空）',
-                  ),
-                  labelStyle: YanciTheme.bodySmall,
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              L.pick(en: 'Cancel', zhTW: '取消'),
-              style: TextStyle(color: YanciTheme.textSecondary),
-            ),
-          ),
-          TextButton(
-            onPressed: () async {
-              final content = contentCtrl.text.trim();
-              if (content.isEmpty) return;
-              await DatabaseHelper.insertMemory(
-                Memory(
-                  characterId: _characterId,
-                  mode: await _bucket(),
-                  category: categoryCtrl.text.trim().isEmpty
-                      ? (L.pick(en: 'Important Event', zhTW: '重要事件'))
-                      : categoryCtrl.text.trim(),
-                  content: content,
-                  confidence: 'high',
-                  triggers: triggersCtrl.text.trim(),
-                ),
-              );
-              if (ctx.mounted) Navigator.pop(ctx);
-              _loadMemories();
-            },
-            child: Text(
-              L.pick(en: 'Save', zhTW: '保存'),
-              style: TextStyle(
-                color: YanciTheme.accent,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   // ═══════════════════════════════════
   // 整理
@@ -223,114 +333,6 @@ class _MemoryScreenState extends State<MemoryScreen>
   // Token 預算設定（單一 slider）
   // ═══════════════════════════════════
 
-  void _showBudgetSettings() async {
-    var budget = await MemorySettings.getMemBudgetTotal();
-
-    if (!mounted) return;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: YanciTheme.isDark
-                ? const Color(0xFF1a1520).withValues(alpha: 0.98)
-                : Colors.white.withValues(alpha: 0.98),
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(YanciTheme.radiusLg),
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: YanciTheme.textSecondary.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                L.pick(en: 'Memory Token Budget', zhTW: '記憶注入預算'),
-                style: YanciTheme.headingMedium,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                L.pick(
-                  en: 'How many tokens of memory to inject per turn',
-                  zhTW: '每輪注入多少 token 的記憶',
-                ),
-                style: YanciTheme.bodySmall,
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Text(
-                    '${budget}t',
-                    style: YanciTheme.headingMedium.copyWith(
-                      color: YanciTheme.accent,
-                      fontSize: 20,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    L.pick(
-                      en: 'Current: ≈${_totalTokens}t used',
-                      zhTW: '目前 ≈${_totalTokens}t',
-                    ),
-                    style: YanciTheme.bodySmall.copyWith(
-                      color: _totalTokens > budget
-                          ? Colors.orange
-                          : YanciTheme.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-              SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  activeTrackColor: YanciTheme.accent.withValues(alpha: 0.6),
-                  inactiveTrackColor: YanciTheme.accent.withValues(alpha: 0.15),
-                  thumbColor: YanciTheme.accent,
-                  trackHeight: 3,
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 7,
-                  ),
-                ),
-                child: Slider(
-                  value: budget.toDouble(),
-                  min: 300,
-                  max: 4000,
-                  divisions: 37,
-                  onChanged: (v) {
-                    final newVal = v.round();
-                    setSheetState(() => budget = newVal);
-                    MemorySettings.saveMemBudgetTotal(newVal);
-                  },
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                L.pick(
-                  en: 'Memories exceeding the budget will not be injected this turn',
-                  zhTW: '超出預算的記憶不會在該輪注入',
-                ),
-                style: YanciTheme.bodySmall.copyWith(
-                  color: YanciTheme.textSecondary.withValues(alpha: 0.5),
-                  fontSize: 11,
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   // ═══════════════════════════════════
   // 記憶方案設定
   // ═══════════════════════════════════
@@ -339,362 +341,9 @@ class _MemoryScreenState extends State<MemoryScreen>
   // 回收站
   // ═══════════════════════════════════
 
-  void _showArchive() async {
-    final archived = await DatabaseHelper.getArchivedMemories(
-      characterId: _characterId,
-    );
-    if (!mounted) return;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => DraggableScrollableSheet(
-          initialChildSize: 0.6,
-          maxChildSize: 0.85,
-          minChildSize: 0.3,
-          builder: (ctx, scrollCtrl) => Container(
-            decoration: BoxDecoration(
-              color: YanciTheme.isDark
-                  ? const Color(0xFF1a1520).withValues(alpha: 0.98)
-                  : Colors.white.withValues(alpha: 0.98),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(YanciTheme.radiusLg),
-              ),
-            ),
-            child: Column(
-              children: [
-                const SizedBox(height: 16),
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: YanciTheme.textSecondary.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  L.pick(en: 'Dusty Box', zhTW: '積灰小盒子'),
-                  style: YanciTheme.headingMedium,
-                ),
-                Text(
-                  '${archived.length} ${L.pick(en: 'items', zhTW: '條')}',
-                  style: YanciTheme.bodySmall,
-                ),
-                if (archived.isNotEmpty)
-                  TextButton(
-                    onPressed: () async {
-                      final confirm = await _confirmDelete(
-                        L.pick(
-                          en: 'Permanently delete all archived memories?',
-                          zhTW: '永久刪除積灰小盒子裡所有記憶？',
-                        ),
-                      );
-                      if (confirm) {
-                        for (final a in List.from(archived)) {
-                          await DatabaseHelper.permanentlyDelete(
-                            a['id'] as int,
-                            characterId: _characterId,
-                          );
-                        }
-                        setSheetState(() => archived.clear());
-                        _loadMemories();
-                      }
-                    },
-                    child: Text(
-                      L.pick(en: 'Clear all', zhTW: '一鍵清空'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.red.withValues(alpha: 0.6),
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: archived.isEmpty
-                      ? Center(
-                          child: Text(
-                            L.pick(
-                              en: 'The dusty box is empty. Nice.',
-                              zhTW: '小盒子是空的，挺好。',
-                            ),
-                            style: YanciTheme.bodySmall.copyWith(
-                              color: YanciTheme.textSecondary.withValues(
-                                alpha: 0.5,
-                              ),
-                            ),
-                          ),
-                        )
-                      : ListView.builder(
-                          controller: scrollCtrl,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: archived.length,
-                          itemBuilder: (ctx, i) {
-                            final a = archived[i];
-                            // 從 content_snapshot 解析原始記憶
-                            Map<String, dynamic> snapshot = {};
-                            try {
-                              snapshot = jsonDecode(
-                                a['content_snapshot'] as String? ?? '{}',
-                              );
-                            } catch (_) {}
-                            final category =
-                                snapshot['category'] as String? ?? '';
-                            final content =
-                                snapshot['content'] as String? ?? '';
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: YanciTheme.isDark
-                                    ? Colors.white.withValues(alpha: 0.05)
-                                    : Colors.grey.withValues(alpha: 0.06),
-                                borderRadius: BorderRadius.circular(
-                                  YanciTheme.radiusSm,
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.grey.withValues(
-                                            alpha: 0.15,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            4,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          category,
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            color: YanciTheme.textSecondary,
-                                          ),
-                                        ),
-                                      ),
-                                      const Spacer(),
-                                      if (a['reason'] != null)
-                                        Text(
-                                          a['reason'] as String,
-                                          style: TextStyle(
-                                            fontSize: 9,
-                                            color: YanciTheme.textSecondary
-                                                .withValues(alpha: 0.4),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    content,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: YanciTheme.textSecondary,
-                                    ),
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      // 恢復
-                                      GestureDetector(
-                                        onTap: () async {
-                                          final id = a['id'] as int;
-                                          final restored =
-                                              await DatabaseHelper.restoreFromArchive(
-                                                id,
-                                                characterId: _characterId,
-                                              );
-                                          if (restored) {
-                                            archived.removeAt(i);
-                                            setSheetState(() {});
-                                            _loadMemories();
-                                          } else {
-                                            if (mounted) {
-                                              ScaffoldMessenger.of(
-                                                context,
-                                              ).showSnackBar(
-                                                SnackBar(
-                                                  content: Text(
-                                                    L.pick(
-                                                      en: 'Original memory not found',
-                                                      zhTW: '原始記憶已不存在，無法恢復',
-                                                    ),
-                                                  ),
-                                                  backgroundColor: Colors.orange
-                                                      .withValues(alpha: 0.7),
-                                                  behavior:
-                                                      SnackBarBehavior.floating,
-                                                  duration: const Duration(
-                                                    milliseconds: 1500,
-                                                  ),
-                                                  margin: const EdgeInsets.only(
-                                                    bottom: 80,
-                                                    left: 16,
-                                                    right: 16,
-                                                  ),
-                                                ),
-                                              );
-                                            }
-                                          }
-                                        },
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: YanciTheme.accent.withValues(
-                                              alpha: 0.1,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.restore_rounded,
-                                                size: 14,
-                                                color: YanciTheme.accent
-                                                    .withValues(alpha: 0.6),
-                                              ),
-                                              const SizedBox(width: 2),
-                                              Text(
-                                                L.pick(
-                                                  en: 'Restore',
-                                                  zhTW: '恢復',
-                                                ),
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: YanciTheme.accent
-                                                      .withValues(alpha: 0.7),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      // 永久刪除
-                                      GestureDetector(
-                                        onTap: () async {
-                                          final confirm = await _confirmDelete(
-                                            L.pick(
-                                              en: 'Permanently delete?',
-                                              zhTW: '永久刪除？',
-                                            ),
-                                          );
-                                          if (confirm) {
-                                            await DatabaseHelper.permanentlyDelete(
-                                              a['id'] as int,
-                                              characterId: _characterId,
-                                            );
-                                            archived.removeAt(i);
-                                            setSheetState(() {});
-                                            _loadMemories();
-                                          }
-                                        },
-                                        child: Icon(
-                                          Icons.delete_outline_rounded,
-                                          size: 16,
-                                          color: Colors.red.withValues(
-                                            alpha: 0.4,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   // ═══════════════════════════════════
   // 確認彈窗
   // ═══════════════════════════════════
-
-  Future<bool> _confirmDelete(String message) async {
-    final ctrl = TextEditingController();
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) {
-          return AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(YanciTheme.radiusMd),
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  message,
-                  style: YanciTheme.bodyText.copyWith(fontSize: 14),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: ctrl,
-                  onChanged: (v) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: L.pick(
-                      en: 'Type "DELETE" to confirm',
-                      zhTW: '請輸入 DELETE 以確認',
-                    ),
-                    hintStyle: const TextStyle(fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(
-                  L.pick(en: 'Cancel', zhTW: '取消'),
-                  style: TextStyle(color: YanciTheme.textSecondary),
-                ),
-              ),
-              TextButton(
-                onPressed: ctrl.text.trim() == 'DELETE'
-                    ? () => Navigator.pop(ctx, true)
-                    : null,
-                child: Text(
-                  L.pick(en: 'Delete', zhTW: '刪除'),
-                  style: TextStyle(
-                    color: ctrl.text.trim() == 'DELETE'
-                        ? Colors.red.withValues(alpha: 0.7)
-                        : Colors.grey,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    return result ?? false;
-  }
 
   // ═══════════════════════════════════
   // Build
@@ -704,365 +353,542 @@ class _MemoryScreenState extends State<MemoryScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: GradientBackground(
-        child: Stack(
-          children: [
-            SafeArea(
-              child: Column(
-                children: [
-                  // 頂部欄
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: YanciTheme.spacingSm,
-                      vertical: YanciTheme.spacingXs,
+    return PopScope(
+      // 永遠允許 iOS 右滑返回；返回鍵仍帶 _summaryModified 結果。
+      // （目前呼叫端都不讀這個結果，右滑拿到 null 不影響。）
+      canPop: true,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _popWithSummaryResult();
+      },
+      child: Scaffold(
+        body: GradientBackground(
+          child: Stack(
+            children: [
+              SafeArea(
+                child: Column(
+                  children: [
+                    MemoryScreenHeader(
+                      isSpiderWebEnabled: _spiderWebAvailable,
+                      isGraphView: _isGraphView,
+                      memoryCount: _spiderWebAvailable
+                          ? _graphMemories.length
+                          : _memories.length,
+                      totalTokens: _totalTokens,
+                      activeLayerIndex: _activeLayerIndex,
+                      layerCount: _layers.length,
+                      memorySendLimit: _memorySendLimit,
+                      onBack: _popWithSummaryResult,
+                      onToggleGraph: () {
+                        setState(() {
+                          _isGraphView = !_isGraphView;
+                        });
+                      },
+                      onSendLimitPressed: _showSendLimitSettings,
+                      onBudgetPressed: _showBudgetSettings,
+                      onAddMemory: _showAddMemoryDialog,
+                      onManualAddBlocked: () {
+                        showThemedPillNotice(
+                          context,
+                          L.pick(
+                            en: 'Manual additions are disabled while Advanced Memory is on. Let AI expand and connect it automatically.',
+                            zhTW: '開啟進階記憶時禁止手動新增，請交由 AI 自動擴展與關聯',
+                            zhCN: '开启进阶记忆时禁止手动新增，请交由 AI 自动扩展与关联',
+                          ),
+                        );
+                      },
                     ),
-                    child: SizedBox(
-                      height: 52,
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 40,
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: IconButton(
-                                icon: Icon(
-                                  Icons.arrow_back_ios_rounded,
-                                  size: 20,
-                                  color: YanciTheme.textPrimary,
-                                ),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(
-                                  minWidth: 36,
-                                  minHeight: 36,
-                                ),
-                                onPressed: () =>
-                                    Navigator.of(context).pop(_summaryModified),
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  L.get('memory_title'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: YanciTheme.headingMedium,
-                                ),
-                                Text(
-                                  '${_memories.length} ${L.pick(en: 'memories', zhTW: '條')} · ≈${_totalTokens}t',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: YanciTheme.bodySmall.copyWith(
-                                    fontSize: 10,
-                                    color: YanciTheme.textSecondary.withValues(
-                                      alpha: 0.5,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_isSpiderWebEnabled)
-                                IconButton(
-                                  icon: Icon(
-                                    _isGraphView
-                                        ? Icons.list_rounded
-                                        : Icons.hub_rounded,
-                                    size: 18,
-                                    color: YanciTheme.accent,
-                                  ),
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(
-                                    minWidth: 36,
-                                    minHeight: 36,
-                                  ),
-                                  tooltip: _isGraphView
-                                      ? (L.pick(
-                                          en: 'List View',
-                                          zhTW: '切換條目記憶',
-                                        ))
-                                      : (L.pick(
-                                          en: 'Spider Web',
-                                          zhTW: '切換蛛網記憶',
-                                        )),
-                                  onPressed: () {
-                                    setState(() {
-                                      _isGraphView = !_isGraphView;
-                                    });
-                                  },
-                                ),
-                              PopupMenuButton<String>(
-                                icon: Icon(
-                                  Icons.tune_rounded,
-                                  size: 18,
-                                  color: YanciTheme.accent,
-                                ),
-                                padding: EdgeInsets.zero,
-                                tooltip: L.pick(
-                                  en: 'Settings and add',
-                                  zhTW: '設定與新增',
-                                ),
-                                onSelected: (value) {
-                                  if (value == 'budget') {
-                                    _showBudgetSettings();
-                                  } else if (value == 'add') {
-                                    if (_isSpiderWebEnabled) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            L.pick(
-                                              en: 'Manual additions are disabled while Spider Web Memory is on. Let AI nodes expand it.',
-                                              zhTW:
-                                                  '開啟蛛網記憶時禁止手動新增，請交由 AI 節點自行擴展',
-                                            ),
-                                          ),
-                                          backgroundColor: Colors.red.shade400,
-                                        ),
-                                      );
-                                    } else {
-                                      _showAddMemoryDialog();
-                                    }
-                                  }
-                                },
-                                itemBuilder: (context) => [
-                                  PopupMenuItem(
-                                    value: 'budget',
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.tune_rounded,
-                                          size: 18,
-                                          color: YanciTheme.textPrimary,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          L.pick(
-                                            en: 'Memory injection budget',
-                                            zhTW: '記憶注入預算',
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'add',
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.add_circle_outline,
-                                          size: 18,
-                                          color: _isSpiderWebEnabled
-                                              ? YanciTheme.textSecondary
-                                              : YanciTheme.textPrimary,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          L.pick(
-                                            en: 'Add memory',
-                                            zhTW: '新增記憶',
-                                          ),
-                                          style: TextStyle(
-                                            color: _isSpiderWebEnabled
-                                                ? YanciTheme.textSecondary
-                                                : YanciTheme.textPrimary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ],
+
+                    // 膠囊 TabBar
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      child: MemoryCapsuleTabBar(
+                        selectedIndex: _tabIndex,
+                        reviewTotal: _reviewTotal,
+                        reviewUnread: _reviewUnread,
+                        onTabSelected: _selectTab,
                       ),
                     ),
-                  ),
 
-                  // 膠囊 TabBar
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
-                    child: _buildCapsuleTabBar(),
-                  ),
-
-                  // 記憶列表或蛛網
-                  Expanded(
-                    child: _tabIndex == 0
-                        ? (_loading
-                              ? const Center(child: CircularProgressIndicator())
-                              : (_isSpiderWebEnabled && _isGraphView)
-                              ? SpiderWebGraphView(
-                                  memories: _memories
-                                      .map((m) => m.toMap())
-                                      .toList(),
-                                  links: _spiderLinks,
-                                  onNodeTapped: (memoryMap) {
-                                    showDialog(
-                                      context: context,
-                                      builder: (ctx) => AlertDialog(
-                                        backgroundColor:
-                                            YanciTheme.surfacePanel,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            16,
-                                          ),
-                                        ),
-                                        title: Text(
-                                          memoryMap['category'] ?? '',
-                                          style: YanciTheme.headingMedium,
-                                        ),
-                                        content: Text(
-                                          memoryMap['content'] ?? '',
-                                          style: YanciTheme.bodyText,
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () => Navigator.pop(ctx),
-                                            child: Text(
-                                              L.pick(en: 'Close', zhTW: '關閉'),
-                                              style: TextStyle(
-                                                color: YanciTheme.textSecondary,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
-                                )
-                              : _memories.isEmpty
-                              ? Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(40),
-                                    child: Text(
-                                      L.pick(
-                                        en: 'No memories yet.\nThey\'ll grow from your conversations.',
-                                        zhTW: '還沒有記憶。\n它們會從你們的對話中長出來。',
-                                      ),
-                                      textAlign: TextAlign.center,
-                                      style: YanciTheme.bodySmall.copyWith(
-                                        color: YanciTheme.textSecondary
-                                            .withValues(alpha: 0.5),
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              : ListView.builder(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    4,
-                                    16,
-                                    80,
-                                  ),
-                                  itemCount: _memories.length,
-                                  itemBuilder: (ctx, i) {
-                                    final m = _memories[i];
-                                    return _memoryTile(m, i);
-                                  },
-                                ))
-                        : MemorySummaryTab(
-                            characterId: _characterId,
-                            onSummaryModified: () {
-                              _summaryModified = true;
-                            },
-                          ),
-                  ),
-                ],
-              ),
-            ),
-
-            // 積灰小盒子浮動按鈕
-            Positioned(
-              right: 20,
-              bottom: 20 + MediaQuery.of(context).padding.bottom,
-              child: GestureDetector(
-                onTap: () async {
-                  // Q 彈動效：縮 → 彈回
-                  _archiveAnimCtrl.forward(from: 0.0);
-                  await Future.delayed(const Duration(milliseconds: 150));
-                  _showArchive();
-                },
-                child: AnimatedBuilder(
-                  animation: _archiveAnimCtrl,
-                  builder: (ctx, child) {
-                    // 0→0.5: scale 1.0→0.85, 0.5→1.0: scale 0.85→1.05→1.0
-                    final t = _archiveAnimCtrl.value;
-                    double scale;
-                    if (t < 0.4) {
-                      scale = 1.0 - 0.15 * (t / 0.4);
-                    } else {
-                      final b = (t - 0.4) / 0.6;
-                      // overshoot then settle
-                      scale = 0.85 + 0.2 * Curves.elasticOut.transform(b);
-                    }
-                    return Transform.scale(
-                      scale: scale.clamp(0.8, 1.15),
-                      child: child,
-                    );
-                  },
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.transparent,
-                      border: Border.all(
-                        color: YanciTheme.textSecondary.withValues(alpha: 0.15),
-                        width: 1,
-                      ),
-                    ),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Icon(
-                          Icons.inventory_2_outlined,
-                          size: 20,
-                          color: YanciTheme.textSecondary.withValues(
-                            alpha: 0.45,
+                    if (_rpStorylineScope)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1, bottom: 3),
+                        child: Text(
+                          widget.scopeLabel?.trim().isNotEmpty == true
+                              ? 'RP · ${widget.scopeLabel!.trim()}'
+                              : 'RP',
+                          style: YanciTheme.bodySmall.copyWith(
+                            fontSize: 11,
+                            color: YanciTheme.accent.withValues(alpha: 0.72),
                           ),
                         ),
-                        if (_archivedCount > 0)
-                          Positioned(
-                            top: 6,
-                            right: 6,
-                            child: Container(
-                              width: 14,
-                              height: 14,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: YanciTheme.accent.withValues(alpha: 0.7),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  _archivedCount > 99
-                                      ? '99'
-                                      : '$_archivedCount',
-                                  style: const TextStyle(
-                                    fontSize: 8,
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+                      ),
+
+                    if (_tabIndex == 0)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                        child: _buildMemorySearch(),
+                      ),
+
+                    if (_tabIndex == 0 && !_selectionMode)
+                      _buildMemoryActionRow(),
+
+                    // 記憶、待確認提案或摘要
+                    Expanded(
+                      child: switch (_tabIndex) {
+                        0 => _buildMemoryBody(),
+                        1 => MemoryReviewTab(
+                          characterId: _characterId,
+                          sourceMessageId: _reviewSourceMessageId,
+                          contextMode: widget.contextMode,
+                          continuityId: widget.continuityId,
+                          // The review tab owns proposal state, but the memory
+                          // list is cached by this parent. Reload both after a
+                          // proposal is accepted so archived merge targets do
+                          // not remain visible until the screen is reopened.
+                          onChanged: () => unawaited(_loadMemories()),
+                        ),
+                        _ => MemorySummaryTab(
+                          characterId: _characterId,
+                          contextMode: widget.contextMode,
+                          continuityId: widget.continuityId,
+                          onSummaryModified: () {
+                            _summaryModified = true;
+                          },
+                        ),
+                      },
+                    ),
+                    if (_tabIndex == 0 && _selectionMode) _buildSelectionBar(),
+                  ],
+                ),
+              ),
+
+              if (_tabIndex == 0 && !_selectionMode)
+                MemoryArchiveFab(
+                  archivedCount: _archivedCount,
+                  animationController: _archiveAnimCtrl,
+                  onOpen: _showArchive,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _popWithSummaryResult() {
+    if (!mounted || _allowResultPop) return;
+    setState(() => _allowResultPop = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop(_summaryModified);
+    });
+  }
+
+  Widget _buildMemorySearch() {
+    return MemorySearchField(
+      controller: _searchController,
+      searching: _searching,
+      onChanged: _onSearchChanged,
+      onClear: () {
+        _searchController.clear();
+        _onSearchChanged('');
+      },
+    );
+  }
+
+  Widget _buildMemoryBody() {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    final hasQuery = _searchController.text.trim().isNotEmpty;
+    if (hasQuery) {
+      if (!_searching && _searchResults.isEmpty) {
+        return Center(
+          child: Text(
+            L.pick(
+              en: 'No matching memories',
+              zhTW: '沒有符合的記憶',
+              zhCN: '没有符合的记忆',
+            ),
+            style: YanciTheme.bodySmall,
+          ),
+        );
+      }
+      return _buildMemoryList(_searchResults);
+    }
+    if (_spiderWebAvailable && _isGraphView) return _buildLayeredGraph();
+    if (_memories.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(40),
+          child: Text(
+            L.pick(
+              en: 'No memories yet.\nThey\'ll grow from your conversations.',
+              zhTW: '還沒有記憶。\n它們會從你們的對話中長出來。',
+              zhCN: '还没有记忆。\n它们会从你们的对话中长出来。',
+            ),
+            textAlign: TextAlign.center,
+            style: YanciTheme.bodySmall.copyWith(
+              color: YanciTheme.textSecondary.withValues(alpha: 0.5),
+            ),
+          ),
+        ),
+      );
+    }
+    return _buildMemoryList(_memories);
+  }
+
+  Widget _buildMemoryList(List<Memory> memories) {
+    return FadedScrollBody(
+      builder: (controller) => ListView.builder(
+        controller: controller,
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+        itemCount: memories.length,
+        itemBuilder: (context, index) {
+          final memory = memories[index];
+          final selected =
+              memory.id != null && _selectedMemoryIds.contains(memory.id);
+          return DissolveOut(
+            key: ValueKey(memory.id),
+            dissolving:
+                memory.id != null && _dissolvingMemoryIds.contains(memory.id),
+            child: MemoryListTile(
+              memory: memory,
+              showDivider: index < memories.length - 1,
+              selected: selected,
+              selectionMode: _selectionMode,
+              onToggleSelection: () => _toggleMemorySelection(memory),
+              onDeletePressed: memory.id == null
+                  ? null
+                  : () => _deleteMemories({memory.id!}),
+              onOpen: memory.id == null
+                  ? null
+                  : () async {
+                      await showSavedMemorySheet(context, memory.id!);
+                      await _loadMemories();
+                    },
+              onTogglePinned: memory.id == null
+                  ? null
+                  : () async {
+                      await DatabaseHelper.setMemoryPinned(
+                        memory.id!,
+                        !memory.isPinned,
+                      );
+                      await _loadMemories();
+                    },
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildMemoryActionRow() {
+    final hasQuery = _searchController.text.trim().isNotEmpty;
+    final showingList = !_isGraphView || hasQuery;
+    final pendingRelations = _suggestedRelationCount;
+    final showGroupEntry = _hasGroupMemories && !_rpStorylineScope;
+    if ((!showingList || _memories.isEmpty) &&
+        pendingRelations == 0 &&
+        !showGroupEntry) {
+      return const SizedBox.shrink();
+    }
+    final quietSide = BorderSide(
+      color: YanciTheme.textSecondary.withValues(alpha: 0.18),
+      width: 0.8,
+    );
+    final quietStyle = OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 11),
+      backgroundColor: Colors.transparent,
+      foregroundColor: YanciTheme.textSecondary.withValues(alpha: 0.82),
+      side: quietSide,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Wrap(
+          alignment: WrapAlignment.start,
+          spacing: 7,
+          runSpacing: 6,
+          children: [
+            if (showingList && _memories.isNotEmpty)
+              OutlinedButton(
+                onPressed: _curationRunning ? null : _startSelectionMode,
+                style: quietStyle,
+                child: Text(L.pick(en: 'Select', zhTW: '多選', zhCN: '多选')),
+              ),
+            if (pendingRelations > 0)
+              OutlinedButton(
+                onPressed: _showSuggestedRelations,
+                style: quietStyle.copyWith(
+                  foregroundColor: WidgetStatePropertyAll(YanciTheme.accent),
+                  side: WidgetStatePropertyAll(
+                    BorderSide(
+                      color: YanciTheme.accent.withValues(alpha: 0.28),
+                      width: 0.8,
                     ),
                   ),
                 ),
+                child: Text(
+                  L.pick(
+                    en: 'Suggestions $pendingRelations',
+                    zhTW: '關係建議 $pendingRelations',
+                    zhCN: '关系建议 $pendingRelations',
+                  ),
+                ),
               ),
+            if (showGroupEntry)
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        GroupMemoryCircleScreen(characterId: _characterId),
+                  ),
+                ),
+                style: quietStyle,
+                child: Text(
+                  L.pick(en: 'Group memories', zhTW: '群聊記憶', zhCN: '群聊记忆'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLayeredGraph() {
+    if (_layers.isEmpty) return const SizedBox.shrink();
+    final layer = _layers[_activeLayerIndex];
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: RepaintBoundary(
+            child: SpiderWebGraphView(
+              key: ValueKey('spider-layer-${layer.id}'),
+              memories: layer.memories.map((m) => m.toMap()).toList(),
+              memoryGroups: [
+                for (final web in layer.webs)
+                  web.memories.map((m) => m.toMap()).toList(),
+              ],
+              smallWebGroups: [for (final web in layer.webs) web.isSmall],
+              links: layer.links,
+              activeDateKeys: _spiderActiveDateKeys,
+              savedPositions: _savedNodePositions,
+              viewportRightInset: 70,
+              externalLinkCount: layer.crossLayerLinkCount,
+              onNodeTapped: _showMemoryNode,
+              onLinkTapped: _showMemoryLink,
+              onNodePositionChanged: _saveNodePosition,
+              onExternalLinksTapped: layer.crossLayerLinks.isEmpty
+                  ? null
+                  : () => _showCrossLayerLinks(layer),
+              onLinksTapped: () => _showLinkList(
+                links: layer.links,
+                title: L.pick(
+                  en: '${layer.links.length} memory relations',
+                  zhTW: '${layer.links.length} 條記憶關係',
+                  zhCN: '${layer.links.length} 条记忆关系',
+                ),
+              ),
+              // The same on-device check now lives in the shared action row so
+              // list and spider-web modes use one discoverable location.
+              onZeroLinksAction: null,
+            ),
+          ),
+        ),
+        Positioned(
+          top: 58,
+          right: 10,
+          bottom: 18,
+          child: MemoryLayerRail(
+            layers: _layers,
+            selectedIndex: _activeLayerIndex,
+            onSelected: (index) => setState(() => _activeLayerIndex = index),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showMemoryNode(Map<String, dynamic> memoryMap) {
+    final memoryId = (memoryMap['id'] as num?)?.toInt();
+    final nodeLinks = memoryId == null
+        ? const <Map<String, dynamic>>[]
+        : _spiderLinks
+              .where(
+                (link) =>
+                    link['memory_id_1'] == memoryId ||
+                    link['memory_id_2'] == memoryId,
+              )
+              .toList(growable: false);
+    showHoltDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: YanciTheme.surfacePanel,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          memoryMap['category']?.toString() ?? '',
+          style: YanciTheme.headingMedium,
+        ),
+        content: Text(
+          memoryMap['content']?.toString() ?? '',
+          style: YanciTheme.bodyText,
+        ),
+        actions: [
+          if (nodeLinks.isNotEmpty)
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _showLinkList(
+                  links: nodeLinks,
+                  title: L.pick(
+                    en: '${nodeLinks.length} memory links',
+                    zhTW: '${nodeLinks.length} 條記憶連線',
+                    zhCN: '${nodeLinks.length} 条记忆连线',
+                  ),
+                );
+              },
+              icon: const Icon(Icons.polyline_rounded, size: 17),
+              label: Text(L.pick(en: 'Links', zhTW: '查看連線', zhCN: '查看连线')),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              L.pick(en: 'Close', zhTW: '關閉', zhCN: '关闭'),
+              style: TextStyle(color: YanciTheme.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSelectionBar() {
+    final analysisCount = _selectedMemoryIds.length;
+    final progressLabel = _curationRunning && _curationTotalBatches > 0
+        ? L.pick(
+            en: 'Batch $_curationCompletedBatches/$_curationTotalBatches',
+            zhTW: '批次 $_curationCompletedBatches/$_curationTotalBatches',
+            zhCN: '批次 $_curationCompletedBatches/$_curationTotalBatches',
+          )
+        : L.pick(
+            en: 'Process $analysisCount',
+            zhTW: '處理 $analysisCount 條',
+            zhCN: '处理 $analysisCount 条',
+          );
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 7, 12, 9),
+        decoration: BoxDecoration(
+          color: YanciTheme.surfacePanel,
+          border: Border(
+            top: BorderSide(color: YanciTheme.accent.withValues(alpha: 0.15)),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  onPressed: _curationRunning ? null : _clearSelection,
+                  tooltip: L.pick(en: 'Cancel', zhTW: '取消', zhCN: '取消'),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        L.pick(
+                          en: '${_selectedMemoryIds.length} selected',
+                          zhTW: '已選 ${_selectedMemoryIds.length} 條',
+                          zhCN: '已选 ${_selectedMemoryIds.length} 条',
+                        ),
+                        style: YanciTheme.bodySmall,
+                      ),
+                      if (_resumableCurationJob)
+                        Row(
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFD86B72),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                L.pick(
+                                  en: 'Previous analysis did not finish',
+                                  zhTW: '上次分析未完成，可重新送出',
+                                  zhCN: '上次分析未完成，可重新发送',
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: YanciTheme.bodySmall.copyWith(
+                                  fontSize: 10,
+                                  color: const Color(0xFFD86B72),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: _curationRunning ? null : _selectAllVisible,
+                  child: Text(
+                    L.pick(en: 'Select visible', zhTW: '全選可見', zhCN: '全选可见'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _selectedMemoryIds.isEmpty || _curationRunning
+                        ? null
+                        : _deleteSelectedMemories,
+                    icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                    label: Text(L.pick(en: 'Delete', zhTW: '刪除', zhCN: '删除')),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                      foregroundColor: Colors.red.shade400,
+                      side: BorderSide(
+                        color: Colors.red.withValues(alpha: 0.24),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed:
+                        _selectedMemoryIds.length >= 2 && !_curationRunning
+                        ? _showAnalysisChoice
+                        : null,
+                    icon: _curationRunning
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.auto_awesome_rounded, size: 17),
+                    label: Text(progressLabel),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -1074,188 +900,7 @@ class _MemoryScreenState extends State<MemoryScreen>
   // 膠囊 TabBar
   // ═══════════════════════════════════
 
-  Widget _buildCapsuleTabBar() {
-    final labels = [
-      L.pick(en: 'Memories', zhTW: '記憶庫'),
-      L.pick(en: 'Summary', zhTW: '摘要'),
-    ];
-    return Container(
-      height: 34,
-      decoration: BoxDecoration(
-        color: YanciTheme.isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : Colors.black.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(17),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final tabWidth = constraints.maxWidth / labels.length;
-          return Stack(
-            children: [
-              // Sliding capsule
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                left: _tabIndex * tabWidth,
-                top: 2,
-                bottom: 2,
-                width: tabWidth,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: YanciTheme.accent.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(15),
-                    border: Border.all(
-                      color: YanciTheme.accent.withValues(alpha: 0.2),
-                      width: 0.5,
-                    ),
-                  ),
-                ),
-              ),
-              // Tab labels
-              Row(
-                children: List.generate(labels.length, (i) {
-                  final selected = _tabIndex == i;
-                  return Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _tabIndex = i),
-                      behavior: HitTestBehavior.opaque,
-                      child: Center(
-                        child: Text(
-                          labels[i],
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: selected
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: selected
-                                ? YanciTheme.accent
-                                : YanciTheme.textSecondary.withValues(
-                                    alpha: 0.5,
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
   // ═══════════════════════════════════
   // 記憶卡片
   // ═══════════════════════════════════
-
-  Widget _memoryTile(Memory m, int index) {
-    return Dismissible(
-      key: ValueKey(m.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        margin: const EdgeInsets.only(bottom: 8),
-        decoration: BoxDecoration(
-          color: Colors.red.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(YanciTheme.radiusSm),
-        ),
-        child: Icon(
-          Icons.delete_outline,
-          color: Colors.red.withValues(alpha: 0.5),
-        ),
-      ),
-      confirmDismiss: (_) async {
-        if (m.isPermanent) {
-          return await _confirmDelete(
-            L.pick(
-              en: 'This is a permanent memory. Delete?',
-              zhTW: '這是永久記憶，確定刪除？',
-            ),
-          );
-        }
-        return true;
-      },
-      onDismissed: (_) {
-        setState(() => _memories.removeAt(index));
-        DatabaseHelper.deleteMemory(
-          m.id!,
-          archive: true,
-          characterId: _characterId,
-        ).then((_) => _loadMemories());
-      },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: YanciTheme.isDark
-              ? Colors.white.withValues(alpha: 0.06)
-              : YanciTheme.aiBubble.withValues(alpha: 0.35),
-          borderRadius: BorderRadius.circular(YanciTheme.radiusSm),
-          border: m.isPermanent
-              ? Border.all(
-                  color: YanciTheme.accent.withValues(alpha: 0.2),
-                  width: 0.5,
-                )
-              : null,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: YanciTheme.accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    m.category,
-                    style: TextStyle(fontSize: 10, color: YanciTheme.accent),
-                  ),
-                ),
-                if (m.isPermanent) ...[
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.push_pin_rounded,
-                    size: 10,
-                    color: YanciTheme.accent.withValues(alpha: 0.4),
-                  ),
-                ],
-                const Spacer(),
-                Text(
-                  L.pick(en: '← swipe to delete', zhTW: '← 左滑刪除'),
-                  style: TextStyle(
-                    fontSize: 9,
-                    color: YanciTheme.textSecondary.withValues(alpha: 0.2),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(m.content, style: YanciTheme.bodyText.copyWith(fontSize: 13)),
-            if (m.triggers.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                m.triggers
-                    .split(RegExp(r'[,，、]'))
-                    .map((t) => '#${t.trim()}')
-                    .join(' '),
-                style: TextStyle(
-                  fontSize: 10,
-                  color: YanciTheme.textSecondary.withValues(alpha: 0.4),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 }

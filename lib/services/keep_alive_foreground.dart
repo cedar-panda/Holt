@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:io' show Platform;
+import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
@@ -16,10 +17,16 @@ import 'locale_strings.dart';
 /// WorkManager 保留作雙保險（backgroundTick 冪等，不會重複 ping）。
 @pragma('vm:entry-point')
 void keepAliveForegroundCallback() {
+  DartPluginRegistrant.ensureInitialized();
+  if (!kDebugMode) {
+    debugPrint = (String? message, {int? wrapWidth}) {};
+  }
   FlutterForegroundTask.setTaskHandler(_KeepAliveTaskHandler());
 }
 
 class _KeepAliveTaskHandler extends TaskHandler {
+  Future<void>? _tickInFlight;
+
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {}
 
@@ -27,7 +34,23 @@ class _KeepAliveTaskHandler extends TaskHandler {
   void onRepeatEvent(DateTime timestamp) {
     // 獨立 isolate：backgroundTick 從 prefs 全量重建，
     // 只在補針窗（45-58 分鐘）內真的發請求——5 分鐘粒度下天然冪等
-    unawaited(KeepAliveService.backgroundTick());
+    if (_tickInFlight != null) return;
+    final tick = KeepAliveService.backgroundTick();
+    _tickInFlight = tick;
+    unawaited(
+      tick
+          .catchError((Object error, StackTrace stack) {
+            developer.log(
+              '前台保活 tick 失敗',
+              error: error,
+              stackTrace: stack,
+              name: 'KeepAliveForeground',
+            );
+          })
+          .whenComplete(() {
+            if (identical(_tickInFlight, tick)) _tickInFlight = null;
+          }),
+    );
   }
 
   @override

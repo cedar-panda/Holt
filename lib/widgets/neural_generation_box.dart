@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../services/locale_strings.dart';
+import '../theme/app_theme.dart';
 
 class NeuralGenerationBox extends StatefulWidget {
   const NeuralGenerationBox({super.key});
@@ -71,16 +72,40 @@ class _NeuralGenerationBoxState extends State<NeuralGenerationBox>
 
   @override
   Widget build(BuildContext context) {
+    final accent = YanciTheme.accent.withValues(alpha: 1);
+    final accentLight = YanciTheme.accentLight.withValues(alpha: 1);
+    final lineColor = YanciTheme.particleTone(accent, minContrast: 2.6);
+    final nodeColor = YanciTheme.particleTone(accentLight, minContrast: 3.0);
+    final panelStart = Color.alphaBlend(
+      accent.withValues(alpha: YanciTheme.isDark ? 0.14 : 0.08),
+      YanciTheme.surfacePanel,
+    );
+    final panelEnd = Color.alphaBlend(
+      accentLight.withValues(alpha: YanciTheme.isDark ? 0.09 : 0.05),
+      YanciTheme.surfacePanel,
+    );
+
     return AspectRatio(
       aspectRatio: 1.0,
       child: Container(
+        key: const ValueKey<String>('image-generation-surface'),
         decoration: BoxDecoration(
-          color: const Color(0xFF1E1E24), // Sleek dark background
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[panelStart, panelEnd],
+          ),
           borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: accent.withValues(alpha: YanciTheme.isDark ? 0.22 : 0.16),
+            width: 0.75,
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.3),
-              blurRadius: 10,
+              color: YanciTheme.accentGlow.withValues(
+                alpha: YanciTheme.isDark ? 0.18 : 0.11,
+              ),
+              blurRadius: 12,
               offset: const Offset(0, 4),
             ),
           ],
@@ -93,9 +118,14 @@ class _NeuralGenerationBoxState extends State<NeuralGenerationBox>
                 animation: _controller,
                 builder: (context, child) {
                   return CustomPaint(
+                    key: const ValueKey<String>(
+                      'image-generation-neural-paint',
+                    ),
                     painter: _NeuralNetworkPainter(
                       progress: _controller.value,
                       nodes: _nodes,
+                      lineColor: lineColor,
+                      nodeColor: nodeColor,
                     ),
                     size: Size.infinite,
                   );
@@ -123,13 +153,20 @@ class _NeuralGenerationBoxState extends State<NeuralGenerationBox>
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.6),
+                        color: Color.alphaBlend(
+                          accent.withValues(alpha: 0.12),
+                          panelEnd,
+                        ),
                         borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.18),
+                          width: 0.5,
+                        ),
                       ),
                       child: Text(
                         '$minutes:$seconds.$millis',
-                        style: const TextStyle(
-                          color: Colors.white70,
+                        style: TextStyle(
+                          color: YanciTheme.textSecondary,
                           fontSize: 12,
                           fontFamily: 'monospace',
                           fontWeight: FontWeight.w600,
@@ -142,8 +179,8 @@ class _NeuralGenerationBoxState extends State<NeuralGenerationBox>
               Center(
                 child: Text(
                   L.pick(en: 'Generating…', zhTW: '生成中…'),
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: YanciTheme.textPrimary,
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                     letterSpacing: 1.2,
@@ -168,17 +205,24 @@ class _Node {
 class _NeuralNetworkPainter extends CustomPainter {
   final double progress;
   final List<_Node> nodes;
+  final Color lineColor;
+  final Color nodeColor;
 
-  _NeuralNetworkPainter({required this.progress, required this.nodes});
+  _NeuralNetworkPainter({
+    required this.progress,
+    required this.nodes,
+    required this.lineColor,
+    required this.nodeColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.cyanAccent.withValues(alpha: 0.6)
+      ..color = lineColor.withValues(alpha: 0.6)
       ..strokeWidth = 1.0;
 
     final nodePaint = Paint()
-      ..color = Colors.cyanAccent
+      ..color = nodeColor
       ..style = PaintingStyle.fill;
 
     // Update node positions based on velocity and bounce off edges
@@ -203,9 +247,7 @@ class _NeuralNetworkPainter extends CustomPainter {
       for (int j = i + 1; j < mappedNodes.length; j++) {
         final dist = (mappedNodes[i] - mappedNodes[j]).distance;
         if (dist < 80) {
-          paint.color = Colors.cyanAccent.withValues(
-            alpha: (1 - dist / 80) * 0.5,
-          );
+          paint.color = lineColor.withValues(alpha: (1 - dist / 80) * 0.5);
           canvas.drawLine(mappedNodes[i], mappedNodes[j], paint);
         }
       }

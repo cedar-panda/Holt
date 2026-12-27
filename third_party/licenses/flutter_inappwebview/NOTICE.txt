@@ -1,0 +1,8 @@
+flutter_inappwebview 6.1.5 and federated platform packages
+Copyright 2023 Lorenzo Pichilli and contributors
+
+Licensed under the Apache License, Version 2.0.
+The complete license text is stored in this repository at:
+third_party/licenses/android/Apache-2.0.txt
+
+Upstream: https://github.com/pichillilorenzo/flutter_inappwebview

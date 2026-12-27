@@ -44,7 +44,7 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
-# ═════════ 璃璃幫昭昭加入的核心隱私防護 ═════════
+# ═════════ 核心隱私防護 ═════════
 # 防止表情包 Vision Prompt 和記憶系統摘要 Prompt 洩露
 **/sticker_prompt.dart
 **/memory_prompt.dart
@@ -52,8 +52,19 @@ app.*.map.json
 android/key.properties
 *.jks
 *.keystore
+*.pem
+*.p12
+*.pfx
+*.key
+.env
+.env.*
+!.env.example
+!.env.sample
+.fuse_hidden*
 _archive_dev/
 *.apk
+*.ipa
+.yanci_tmp/
 
 # ═══ 非 Android 平台：未啟用 ═══
 ios/
@@ -65,7 +76,7 @@ windows/
 # ═══ 內部文檔/筆記：不公開 ═══
 .agents/
 *.SKILL.md
-晏辭最想你注意的.md
+*最想你注意的.md
 OpenRouter緩存命中經驗與避坑指南.docx
 holt_caching_audit_report.docx
 cache_fix_定索清單.md
@@ -74,3 +85,27 @@ prompt-caching-guide.md
 prompt-caching-guide.pdf
 lib_major_categories_guide.md
 fix_db.dart
+
+# 本機備份與 AI 輸出（不上傳）
+backups/
+Claude outputs/
+交接文件專屬（非項目本體代碼存放）/
+*.bak
+recovery/
+
+# 私人筆記（不上傳）
+docs/map/給*的.md
+
+# 內部交接、發包與方案草稿（公開倉庫不收）
+docs/交接_*.md
+docs/發包單_*.md
+docs/後續規劃_*.md
+docs/計劃_*.md
+docs/群聊記憶與注入審查_*.md
+docs/handoff.md
+docs/推送前必讀.md
+docs/ios_build_install_troubleshooting.md
+docs/optimization_plan_*.md
+docs/ui_review_*.md
+docs/sync_merge_design_*.md
+docs/rp/*_draft_*.md

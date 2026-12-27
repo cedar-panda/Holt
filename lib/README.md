@@ -1,5 +1,49 @@
 # Holt 語音更新 v2
 
+## 現行檔案樹補充
+
+```text
+lib/memory/
+├── database.dart                ← 資料庫公開 facade 與各領域 CRUD
+├── database_schema.dart         ← schema、migration、FTS5／FTS4 相容索引
+└── database_memory_search.dart  ← BM25 記憶檢索、FTS4 matchinfo 排序、文字 fallback
+```
+
+API 設定的遠端模型清單分派集中在
+`lib/services/provider_model_catalog.dart`。它把 OpenRouter、Gemini、xAI、
+DeepSeek 與 OpenAI-compatible 的 Key、端點及解析器隔離，避免切換供應商後
+沿用上一家的錯誤或憑證。
+
+網路搜尋的角色回覆與 UI 分拆如下，避免繼續擴張已超過 2500 行的聊天室主檔：
+
+```text
+lib/services/web_search_follow_up.dart          ← OpenRouter 搜尋證據封裝與純文字安全收尾
+lib/screens/chat_screen_web_search_follow_up.dart ← 搜尋後交給當前角色模型二次生成
+lib/widgets/web_search_thinking_node.dart        ← Thinking > Web Search 狀態與不可點擊來源列
+```
+
+搜尋證據只存在於單次 request，不加入 prompt cache、聊天歷史或本地資料庫；
+來源列只顯示標題與網域，不提供展開、預覽或開啟網站的操作。
+
+本機郵件草稿同樣拆檔，避免繼續堆高聊天室主檔：
+
+```text
+lib/models/email_draft.dart                   ← 草稿資料、清理與序列化
+lib/services/email_draft_tool.dart            ← 動態提示與模型標籤解析
+lib/services/email_draft_repository.dart      ← 草稿隨訊息本機持久化
+lib/services/email_draft_launcher.dart        ← mailto 交接系統郵件 App
+lib/screens/chat_screen_email_drafts.dart      ← 編輯、刪除、打開與狀態同步
+lib/widgets/email_draft_card.dart              ← 聊天氣泡下方的草稿卡與編輯器
+```
+
+郵件工具提示每輪放在動態區，不改既有靜態 prompt cache；草稿欄位是訊息 UI
+metadata，`Message.toPromptHistoryEntry()` 明確不會把它帶回模型。App 不接觸
+Gmail 帳號或 OAuth，也不會自行寄送；只有用戶點擊後才以 `mailto:` 打開郵件 App。
+
+`database_memory_search.dart` 從超過 3000 行的 `database.dart` 拆出全文搜尋；
+支援 FTS5 的平台使用 SQLite 原生 BM25，Android 系統缺少 FTS5 時改用 FTS4
+統計計算 BM25，不需要更換主資料庫或複製業務 CRUD。
+
 ## 檔案清單
 
 ```
@@ -9,7 +53,7 @@ lib/
 ├── widgets/
 │   ├── chat_bubble.dart        ← 用新的 TtsPlayButton
 │   ├── tts_play_button.dart    ← 🆕 三態動畫按鈕
-│   └── voice_visualizer.dart   ← 🆕 通話中心波紋特效
+│   └── call_visual.dart        ← 通話頭像、振幅波形與接聽控制
 └── screens/
     ├── chat_screen.dart        ← 已改好 messageId
     └── call_screen.dart        ← 重寫，完整語音通話
@@ -19,18 +63,18 @@ lib/
 
 ---
 
-## 1. 通話中心波紋 `voice_visualizer.dart`
+## 1. 通話中心視覺 `call_visual.dart`
 
-`VoiceVisualizer` — 用 CustomPainter 畫的四態動畫：
+`CallCenterVisual` — 以角色頭像、主題光暈與真實振幅呈現通話狀態：
 
 | 狀態 | 視覺 |
 |---|---|
-| `idle` | 三層呼吸光環，緩慢脈動 |
-| `listening` | 波紋向外擴散 + 8 段頻率跳動弧（模擬音量） |
-| `speaking` | 柔光暈 + 多頻正弦波形環繞 |
-| `thinking` | 三顆光點帶拖尾旋轉 |
+| `idle` | 角色頭像與靜態主題光暈 |
+| `listening` | 依麥克風振幅更新邊緣波形 |
+| `speaking` | 依播放振幅更新邊緣波形 |
+| `thinking` | 保留文字狀態，視覺維持低動態 |
 
-所有顏色從 `YanciTheme.accent` 取，自動跟主題走。
+顏色從 `YanciTheme.accent` 與角色心情光暈取得；系統要求減少動態時停止循環動畫。
 
 ## 2. TTS 小喇叭 `tts_play_button.dart`
 

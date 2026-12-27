@@ -1,16 +1,23 @@
-import 'dart:ui';
-
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class L {
   static String _locale = 'en';
   static String get locale => _locale;
+  static final ValueNotifier<String> localeNotifier = ValueNotifier<String>(
+    _locale,
+  );
+
+  static void _applyLocale(String value) {
+    _locale = value;
+    if (localeNotifier.value != value) localeNotifier.value = value;
+  }
 
   static Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     final saved = p.getString('app_locale');
     if (saved != null && localeNames.containsKey(saved)) {
-      _locale = saved;
+      _applyLocale(saved);
       return;
     }
 
@@ -18,16 +25,19 @@ class L {
     if (deviceLocale.languageCode.toLowerCase() == 'zh') {
       final region = deviceLocale.countryCode?.toUpperCase();
       final script = deviceLocale.scriptCode?.toLowerCase();
-      _locale = (region == 'CN' || region == 'SG' || script == 'hans')
-          ? 'zh_CN'
-          : 'zh_TW';
+      _applyLocale(
+        (region == 'CN' || region == 'SG' || script == 'hans')
+            ? 'zh_CN'
+            : 'zh_TW',
+      );
     } else {
-      _locale = 'en';
+      _applyLocale('en');
     }
   }
 
   static Future<void> setLocale(String v) async {
-    _locale = v;
+    if (!localeNames.containsKey(v)) return;
+    _applyLocale(v);
     final p = await SharedPreferences.getInstance();
     await p.setString('app_locale', v);
   }
@@ -64,10 +74,20 @@ class L {
 
   static final Map<int, int> _traditionalToSimplified = _buildUiCharMap();
 
-  static Map<int, int> _buildUiCharMap() {
+  // This supplemental table is for App-authored static prompt templates only.
+  static final _promptTraditionalToSimplified = _buildUiCharMap(
+    extraPairs:
+        '傷伤兌兑劇剧報报夢梦學学寧宁寵宠徵征懷怀損损擋挡擔担書书業业況况營营癒愈瞞瞒繹绎職职脫脱臥卧藝艺論论謊谎責责輔辅辭辞違违釐厘閱阅陣阵險险鬍胡',
+  );
+
+  static String simplifyPromptTemplate(String template) => String.fromCharCodes(
+    template.runes.map((rune) => _promptTraditionalToSimplified[rune] ?? rune),
+  ).replaceAll('回覆', '回复');
+
+  static Map<int, int> _buildUiCharMap({String extraPairs = ''}) {
     const pairs =
         '丟丢並并乾干亂乱佇伫佈布佔占併并來来係系個个們们側侧偵侦偽伪備备傳传傾倾僅仅價价優优儲储兇凶內内兩两冊册冪幂凍冻別别刪删則则剛刚剝剥創创劃划動动務务勞劳勢势勵励匯汇區区卻却參参問问啟启喚唤單单嗎吗嘗尝噠哒嚴严圍围圓圆圖图團团執执場场塊块壓压夠够實实審审寫写寬宽將将專专尋寻對对導导層层屬属島岛帳帐帶带幀帧幣币幹干幾几庫库廠厂張张強强彈弹後后徑径從从復复徹彻恆恒愜惬態态慣惯慾欲憶忆應应懶懒懸悬戲戏戶户掃扫掛挂採采換换搖摇搶抢撈捞撐撑撥拨擇择擊击據据擠挤擬拟擴扩擷撷擺摆擾扰敗败敘叙數数斷断於于時时暈晕暢畅暫暂暱昵曉晓會会條条棄弃極极構构樂乐標标樞枢樣样機机橫横檔档檢检檻槛欄栏權权歷历歸归殘残殼壳氣气決决沒没洩泄淨净淺浅減减測测湊凑湧涌準准溫温滯滞滾滚滿满漣涟漲涨漸渐潔洁潛潜潤润澤泽濃浓濾滤瀏浏為为無无熱热燈灯燒烧爍烁爾尔牽牵狀状獎奖獨独獲获獺獭現现環环產产畫画異异當当疊叠癮瘾發发監监盤盘確确碼码礎础礙碍禮礼種种稱称積积穩稳競竞筆笔箋笺節节範范簡简籤签紀纪約约紅红紋纹納纳純纯級级細细紹绍終终組组結结絕绝絡络給给統统絲丝綁绑經经綠绿維维網网綴缀緊紧緒绪線线緣缘編编緩缓縫缝縮缩總总織织繞绕繪绘繼继續续義义習习聯联聲声聽听脈脉脹胀腦脑腳脚膠胶與与舊旧茲兹葉叶著着蓋盖薦荐藍蓝處处號号螢萤衝冲補补裝装裡里製制複复見见規规視视親亲覺觉覽览觀观觸触訂订計计訊讯記记設设許许訴诉診诊註注評评詞词詢询試试話话該该詳详誌志認认語语誤误說说誰谁調调請请諧谐諾诺謂谓謔谑講讲證证識识議议護护讀读變变讓让豎竖貝贝負负貫贯貴贵買买費费貼贴資资質质賴赖購购贈赠跡迹蹤踪躍跃軌轨軟软軸轴較较載载輕轻輪轮輯辑輸输輻辐轉转迴回這这連连週周進进遊游運运過过達达遞递遠远適适遲迟選选還还邊边邏逻鄰邻釋释釘钉針针鈕钮鈴铃銀银銜衔銳锐銷销鋪铺錄录錢钱錨锚錯错鍵键鎖锁鏈链鏡镜鐘钟鑰钥長长門门閃闪閉闭開开閒闲間间關关陰阴階阶際际隨随隱隐隻只雙双離离雲云電电靈灵靜静韌韧響响頁页頂顶項项順顺須须預预頓顿頭头頻频題题額额顏颜願愿類类顯显風风飄飘飛飞飽饱飾饰餘余餵喂饋馈駐驻驅驱驗验體体髮发鬆松鳴鸣麥麦麼么點点齊齐齒齿';
-    final runes = pairs.runes.toList(growable: false);
+    final runes = (pairs + extraPairs).runes.toList(growable: false);
     final result = <int, int>{};
     for (var i = 0; i + 1 < runes.length; i += 2) {
       result[runes[i]] = runes[i + 1];
@@ -80,6 +100,7 @@ class L {
   );
 
   static const Map<String, Map<String, String>> _strings = {
+    'nav_api': {'zh_TW': 'API', 'zh_CN': 'API', 'en': 'API'},
     'nav_usage': {'zh_TW': '用量', 'zh_CN': '用量', 'en': 'Usage'},
     'nav_memory': {'zh_TW': '記憶', 'zh_CN': '记忆', 'en': 'Memory'},
     'nav_chat': {'zh_TW': '首頁', 'zh_CN': '首页', 'en': 'Home'},
@@ -87,13 +108,13 @@ class L {
     'nav_character': {'zh_TW': '角色', 'zh_CN': '角色', 'en': 'Chars'},
     'nav_me': {'zh_TW': '我的', 'zh_CN': '我的', 'en': 'Me'},
     'me_character_card': {'zh_TW': '人設卡', 'zh_CN': '人设卡', 'en': 'Characters'},
-    'me_user_profile': {'zh_TW': '用戶檔案', 'zh_CN': '用户档案', 'en': 'Profile'},
+    'me_user_profile': {'zh_TW': '檔案', 'zh_CN': '档案', 'en': 'Profile'},
     'me_sticker': {'zh_TW': '我的表情庫', 'zh_CN': '我的表情库', 'en': 'My Stickers'},
     'me_theme': {'zh_TW': '主題工坊', 'zh_CN': '主题工坊', 'en': 'Theme Studio'},
     'me_theme_sub': {
-      'zh_TW': '主題色 · 字體 · 外觀',
-      'zh_CN': '主题色 · 字体 · 外观',
-      'en': 'Colors · Fonts · Appearance',
+      'zh_TW': '主題色 · 氣泡 · 外觀',
+      'zh_CN': '主题色 · 气泡 · 外观',
+      'en': 'Colors · Bubbles · Appearance',
     },
     'chat_empty': {'zh_TW': '說點什麼吧', 'zh_CN': '说点什么吧', 'en': 'Say something'},
     'chat_edit': {'zh_TW': '編輯消息', 'zh_CN': '编辑消息', 'en': 'Edit Message'},
@@ -107,7 +128,17 @@ class L {
       'zh_CN': '已选择图片，输入文字后一起发送',
       'en': 'Image selected, type to send together',
     },
-    'chat_thinking': {'zh_TW': '思考過程', 'zh_CN': '思考过程', 'en': 'Thinking'},
+    'chat_thinking': {'zh_TW': '思考', 'zh_CN': '思考', 'en': 'Thinking'},
+    'chat_thinking_tree': {
+      'zh_TW': 'Thinking',
+      'zh_CN': 'Thinking',
+      'en': 'Thinking',
+    },
+    'chat_thinking_toggle': {
+      'zh_TW': 'Thinking',
+      'zh_CN': 'Thinking',
+      'en': 'Thinking',
+    },
     'chat_memory_noted': {
       'zh_TW': '📝 已記下',
       'zh_CN': '📝 已记下',
@@ -219,9 +250,9 @@ class L {
       'en': 'Long chats will not be compressed when off',
     },
     'settings_summary_model': {
-      'zh_TW': '窗口摘要模型（選便宜的）',
-      'zh_CN': '窗口摘要模型（选便宜的）',
-      'en': 'Window summary model (cheap)',
+      'zh_TW': '窗口摘要模型',
+      'zh_CN': '窗口摘要模型',
+      'en': 'Window summary model',
     },
     'settings_thinking': {
       'zh_TW': '思考鏈',
@@ -243,6 +274,27 @@ class L {
       'zh_TW': 'AI 回覆按段落拆成多個氣泡',
       'zh_CN': 'AI 回复按段落拆成多个气泡',
       'en': 'Split into paragraph bubbles',
+    },
+    'settings_split_adaptive': {
+      'zh_TW': '自適應多氣泡',
+      'zh_CN': '自适应多气泡',
+      'en': 'Adaptive bubbles',
+    },
+    'settings_split_adaptive_desc': {
+      'zh_TW': '由char決定是否多氣泡進行交流。',
+      'zh_CN': '由char决定是否多气泡进行交流。',
+      'en': 'The character decides whether to reply in multiple bubbles.',
+    },
+    'settings_split_natural': {
+      'zh_TW': '自然發言',
+      'zh_CN': '自然发言',
+      'en': 'Natural texting',
+    },
+    'settings_split_natural_desc': {
+      'zh_TW': '開啟：像真的在聊天軟體打字，每顆氣泡簡短口語。關閉：只告訴模型用空行分氣泡，說話方式不變',
+      'zh_CN': '开启：像真的在聊天软件打字，每颗气泡简短口语。关闭：只告诉模型用空行分气泡，说话方式不变',
+      'en':
+          'On: text like a real messaging app, short casual bubbles. Off: only tells the model to split bubbles with blank lines',
     },
     'settings_split_hint': {
       'zh_TW': '開啟後建議關閉思考鏈',
@@ -404,7 +456,6 @@ class L {
       'en': 'Local only, not injected',
     },
     'memory_save': {'zh_TW': '儲存', 'zh_CN': '储存', 'en': 'Save'},
-    'sticker_pick': {'zh_TW': '選擇表情包', 'zh_CN': '选择表情包', 'en': 'Pick Sticker'},
     'sticker_empty': {
       'zh_TW': '還沒有表情包',
       'zh_CN': '还没有表情包',
@@ -433,10 +484,10 @@ class L {
       'zh_CN': '让 AI 看图描述',
       'en': 'AI describe image',
     },
-    'sticker_output_token': {
-      'zh_TW': '輸出 token：',
-      'zh_CN': '输出 token：',
-      'en': 'Output tokens:',
+    'sticker_output_characters': {
+      'zh_TW': '輸出字數：',
+      'zh_CN': '输出字数：',
+      'en': 'Output characters:',
     },
     'sticker_delete_confirm': {
       'zh_TW': '刪除這張表情包？',
@@ -473,6 +524,7 @@ class L {
       'en': 'Name required',
     },
     'char_in_use': {'zh_TW': '交流中', 'zh_CN': '交流中', 'en': 'Talking'},
+    'char_online': {'zh_TW': '在線', 'zh_CN': '在线', 'en': 'Online'},
     'char_empty_hint': {
       'zh_TW': '這裡會放你心裡的每一個人。\n點右上角，寫第一張。',
       'zh_CN': '这里会放你心里的每一个人。\n点右上角，写第一张。',
@@ -483,7 +535,11 @@ class L {
       'zh_CN': '先创建一个TA吧 →',
       'en': 'Create one →',
     },
-    'char_share_code': {'zh_TW': '分享碼', 'zh_CN': '分享码', 'en': 'Share Code'},
+    'char_share_code': {
+      'zh_TW': '分享人設卡',
+      'zh_CN': '分享人设卡',
+      'en': 'Share Character Card',
+    },
     'char_import_code': {
       'zh_TW': '匯入分享碼',
       'zh_CN': '导入分享码',
@@ -532,6 +588,54 @@ class L {
       'en': 'Pick a color',
     },
     'theme_bubble': {'zh_TW': '氣泡', 'zh_CN': '气泡', 'en': 'Bubble'},
+    'theme_send_button': {'zh_TW': '發送鍵', 'zh_CN': '发送键', 'en': 'Send button'},
+    'theme_send_button_leaf': {
+      'zh_TW': '楓葉',
+      'zh_CN': '枫叶',
+      'en': 'Maple leaf',
+    },
+    'theme_send_button_paw': {'zh_TW': '爪印', 'zh_CN': '爪印', 'en': 'Paw'},
+    'theme_send_button_shell': {
+      'zh_TW': '紙船',
+      'zh_CN': '纸船',
+      'en': 'Paper boat',
+    },
+    'theme_send_button_custom': {
+      'zh_TW': '自訂圖片',
+      'zh_CN': '自定义图片',
+      'en': 'Custom image',
+    },
+    'theme_send_button_square_error': {
+      'zh_TW': '請使用 1:1 尺寸的正方形圖片',
+      'zh_CN': '请使用 1:1 尺寸的正方形图片',
+      'en': 'Please use a square 1:1 image.',
+    },
+    'theme_send_button_png_error': {
+      'zh_TW': '請使用 PNG 圖片',
+      'zh_CN': '请使用 PNG 图片',
+      'en': 'Please use a PNG image',
+    },
+    'theme_send_button_transparent_error': {
+      'zh_TW': '圖片必須使用透明底',
+      'zh_CN': '图片必须使用透明底',
+      'en': 'The image must have a transparent background.',
+    },
+    'theme_send_button_white_line_error': {
+      'zh_TW': '圖片線條必須為白色，才能跟隨主題色',
+      'zh_CN': '图片线条必须为白色，才能跟随主题色',
+      'en': 'Use white line art so the icon can follow the theme color.',
+    },
+    'theme_send_button_custom_hint': {
+      'zh_TW': '請導入 1:1 畫幅、PNG 透明格式、白色線條的圖片。',
+      'zh_CN': '请导入 1:1 画幅、PNG 透明格式、白色线条的图片。',
+      'en':
+          'Import a 1:1 image with white line art and a transparent PNG background.',
+    },
+    'theme_send_button_import_error': {
+      'zh_TW': '圖片匯入失敗，請再試一次',
+      'zh_CN': '图片导入失败，请再试一次',
+      'en': 'Could not import the image. Please try again.',
+    },
     'theme_starlight': {'zh_TW': '背景特效', 'zh_CN': '背景特效', 'en': 'Effects'},
     'theme_star_particle': {
       'zh_TW': '粒子特效',
@@ -552,6 +656,64 @@ class L {
       'zh_TW': '聊了才有數據～',
       'zh_CN': '聊了才有数据～',
       'en': 'Chat to see data~',
+    },
+    'usage_reference_notice': {
+      'zh_TW': '該用量統計僅供參考，請以 API 內計費為準',
+      'zh_CN': '该用量统计仅供参考，请以 API 内计费为准',
+      'en':
+          'Usage statistics are for reference only. Refer to your API provider for billing.',
+    },
+    'usage_request_breakdown': {
+      'zh_TW': '功能請求次數',
+      'zh_CN': '功能请求次数',
+      'en': 'Requests by feature',
+    },
+    'usage_kind_chat': {'zh_TW': '聊天', 'zh_CN': '聊天', 'en': 'Chat'},
+    'usage_kind_summary': {'zh_TW': '摘要', 'zh_CN': '摘要', 'en': 'Summary'},
+    'usage_kind_memory': {'zh_TW': '記憶整理', 'zh_CN': '记忆整理', 'en': 'Memory'},
+    'usage_kind_embedding': {
+      'zh_TW': '向量召回',
+      'zh_CN': '向量召回',
+      'en': 'Embedding',
+    },
+    'usage_kind_worldbook': {'zh_TW': '世界書', 'zh_CN': '世界书', 'en': 'Worldbook'},
+    'usage_kind_guide': {'zh_TW': '嚮導', 'zh_CN': '向导', 'en': 'Guide'},
+    'usage_kind_image': {'zh_TW': '畫圖', 'zh_CN': '画图', 'en': 'Image'},
+    'usage_kind_signature': {
+      'zh_TW': '個性簽名',
+      'zh_CN': '个性签名',
+      'en': 'Signature',
+    },
+    'usage_kind_call': {'zh_TW': '通話', 'zh_CN': '通话', 'en': 'Call'},
+    'usage_kind_sticker': {
+      'zh_TW': '表情辨識',
+      'zh_CN': '表情识别',
+      'en': 'Sticker vision',
+    },
+    'usage_kind_conversation_title': {
+      'zh_TW': '窗口命名',
+      'zh_CN': '窗口命名',
+      'en': 'Chat title',
+    },
+    'usage_kind_keep_alive': {
+      'zh_TW': '緩存延續',
+      'zh_CN': '缓存延续',
+      'en': 'Cache keep-alive',
+    },
+    'usage_kind_web_search': {
+      'zh_TW': '網路搜尋',
+      'zh_CN': '网络搜索',
+      'en': 'Web search',
+    },
+    'usage_kind_tts': {
+      'zh_TW': '語音生成',
+      'zh_CN': '语音生成',
+      'en': 'Text to speech',
+    },
+    'usage_kind_unknown': {
+      'zh_TW': '其他／舊記錄',
+      'zh_CN': '其他／旧记录',
+      'en': 'Other / legacy',
     },
     'usage_model_dist': {
       'zh_TW': '模型分佈',
@@ -584,14 +746,15 @@ class L {
     'me_tap_edit': {'zh_TW': '點擊編輯', 'zh_CN': '点击编辑', 'en': 'Tap to edit'},
     'me_backup_title': {'zh_TW': '備份', 'zh_CN': '备份', 'en': 'Backup'},
     'me_backup_auto_title': {
-      'zh_TW': '自動本地備份',
-      'zh_CN': '自动本地备份',
-      'en': 'Auto local backup',
+      'zh_TW': 'App 內部復原備份',
+      'zh_CN': 'App 内部恢复备份',
+      'en': 'In-app recovery backup',
     },
     'me_backup_auto_sub': {
-      'zh_TW': '啟動、每小時與進入背景時覆蓋保存',
-      'zh_CN': '启动、每小时与进入后台时覆盖保存',
-      'en': 'Overwrites on launch, hourly, and when backgrounded',
+      'zh_TW': '僅存於 App 私有空間；啟動、每小時與進入背景時覆蓋',
+      'zh_CN': '仅存于 App 私有空间；启动、每小时与进入后台时覆盖',
+      'en':
+          'Private app storage; overwritten on launch, hourly, and in background',
     },
     'me_backup_last': {
       'zh_TW': '最近備份：{0}',
@@ -599,7 +762,7 @@ class L {
       'en': 'Last backup: {0}',
     },
     'me_backup_never': {'zh_TW': '尚未備份', 'zh_CN': '尚未备份', 'en': 'Never'},
-    'me_import_json': {'zh_TW': '導入數據', 'zh_CN': '导入数据', 'en': 'Import JSON'},
+    'me_import_json': {'zh_TW': '導入備份', 'zh_CN': '导入备份', 'en': 'Import backup'},
     'me_import_json_sub': {
       'zh_TW': '從備份還原',
       'zh_CN': '从备份还原',
@@ -621,11 +784,35 @@ class L {
       'zh_CN': '选择备份文件',
       'en': 'Select backup file',
     },
-    'me_export_json': {'zh_TW': '導出數據', 'zh_CN': '导出数据', 'en': 'Export JSON'},
+    'me_export_json': {
+      'zh_TW': '保存完整備份',
+      'zh_CN': '保存完整备份',
+      'en': 'Save full backup',
+    },
     'me_export_json_sub': {
-      'zh_TW': 'JSON 格式',
-      'zh_CN': 'JSON 格式',
-      'en': 'JSON format',
+      'zh_TW': '選擇裝置資料夾；資料與媒體 ZIP',
+      'zh_CN': '选择设备文件夹；数据与媒体 ZIP',
+      'en': 'Choose a device folder; data + media ZIP',
+    },
+    'me_share_backup': {
+      'zh_TW': '分享完整備份',
+      'zh_CN': '分享完整备份',
+      'en': 'Share full backup',
+    },
+    'me_share_backup_sub': {
+      'zh_TW': '傳送到其他 App 或裝置',
+      'zh_CN': '发送到其他 App 或设备',
+      'en': 'Send to another app or device',
+    },
+    'me_cleanup_exports': {
+      'zh_TW': '清理舊版隱藏備份',
+      'zh_CN': '清理旧版隐藏备份',
+      'en': 'Clean old hidden backups',
+    },
+    'me_cleanup_exports_sub': {
+      'zh_TW': '{0} 份，共 {1}',
+      'zh_CN': '{0} 份，共 {1}',
+      'en': '{0} files, {1} total',
     },
     'me_local_backup': {'zh_TW': '本地備份', 'zh_CN': '本地备份', 'en': 'Local Backup'},
     'me_local_backup_sub': {
@@ -640,6 +827,32 @@ class L {
       'zh_CN': '已导出至 {0}',
       'en': 'Exported to {0}',
     },
+    'backup_saved': {
+      'zh_TW': '備份已保存到你選擇的位置。',
+      'zh_CN': '备份已保存到你选择的位置。',
+      'en': 'Backup saved to the selected location.',
+    },
+    'backup_shared': {
+      'zh_TW': '備份已交給分享目標。',
+      'zh_CN': '备份已交给分享目标。',
+      'en': 'Backup sent to the selected share target.',
+    },
+    'backup_cleanup_confirm_title': {
+      'zh_TW': '刪除舊版隱藏備份？',
+      'zh_CN': '删除旧版隐藏备份？',
+      'en': 'Delete old hidden backups?',
+    },
+    'backup_cleanup_confirm_body': {
+      'zh_TW': '將刪除 {0} 份、共 {1} 的舊版導出檔。請先確認你已有一份可讀的外部備份。',
+      'zh_CN': '将删除 {0} 份、共 {1} 的旧版导出文件。请先确认你已有一份可读的外部备份。',
+      'en':
+          'This deletes {0} old export files ({1}). First verify that you have a readable external backup.',
+    },
+    'backup_cleanup_done': {
+      'zh_TW': '已刪除 {0} 份舊版隱藏備份，釋放 {1}。',
+      'zh_CN': '已删除 {0} 份旧版隐藏备份，释放 {1}。',
+      'en': 'Deleted {0} old hidden backups and freed {1}.',
+    },
     'backup_save_done': {'zh_TW': '已備份', 'zh_CN': '已备份', 'en': 'Backed up'},
     'backup_error': {
       'zh_TW': '備份失敗：{0}',
@@ -649,9 +862,9 @@ class L {
     'settings_font': {'zh_TW': '字體', 'zh_CN': '字体', 'en': 'Font'},
     'history_title': {'zh_TW': '歷史對話', 'zh_CN': '历史对话', 'en': 'History'},
     'history_empty': {
-      'zh_TW': '還沒有故事開始。\n點水晶球，開一個。',
-      'zh_CN': '还没有故事开始。\n点水晶球，开一个。',
-      'en': 'No chats yet.\nTap the orb to start.',
+      'zh_TW': '還沒有故事開始\n點擊TA的心跳開始你們的故事',
+      'zh_CN': '还没有故事开始\n点击TA的心跳开始你们的故事',
+      'en': 'No story has begun yet\nTap their heartbeat to begin your story',
     },
     'history_edit_title': {
       'zh_TW': '編輯標題',
@@ -664,7 +877,7 @@ class L {
       'zh_CN': '永远不要停止追寻 abcdef',
       'en': 'Never stop exploring abcdef',
     },
-    'profile_title': {'zh_TW': '用戶檔案', 'zh_CN': '用户档案', 'en': 'Profile'},
+    'profile_title': {'zh_TW': '檔案', 'zh_CN': '档案', 'en': 'Profile'},
     'profile_name': {'zh_TW': '暱稱', 'zh_CN': '昵称', 'en': 'Nickname'},
     'profile_pronoun': {
       'zh_TW': '稱謂 / 代詞',
@@ -811,11 +1024,7 @@ class L {
     'usage_cache_hit': {'zh_TW': '緩存命中', 'zh_CN': '缓存命中', 'en': 'cache hits'},
 
     // ── character card ──
-    'char_edit_title': {
-      'zh_TW': '編輯人設卡',
-      'zh_CN': '编辑人设卡',
-      'en': 'Edit Character',
-    },
+    'char_edit_title': {'zh_TW': '編輯', 'zh_CN': '编辑', 'en': 'Edit'},
     'char_new_title': {
       'zh_TW': '新建人設卡',
       'zh_CN': '新建人设卡',
@@ -826,12 +1035,8 @@ class L {
     'char_gender_hint': {'zh_TW': '可空', 'zh_CN': '可空', 'en': 'Optional'},
     'char_relation_label': {'zh_TW': '關係', 'zh_CN': '关系', 'en': 'Relation'},
     'char_relation_hint': {'zh_TW': '可空', 'zh_CN': '可空', 'en': 'Optional'},
-    'char_tab_voice': {'zh_TW': '語音', 'zh_CN': '语音', 'en': 'Voice'},
-    'char_tab_sticker': {
-      'zh_TW': '專屬表情庫',
-      'zh_CN': '专属表情库',
-      'en': 'Exclusive Stickers',
-    },
+    'char_tab_voice': {'zh_TW': '聲音', 'zh_CN': '声音', 'en': 'Voice'},
+    'char_tab_sticker': {'zh_TW': '表情', 'zh_CN': '表情', 'en': 'Stickers'},
     'char_tab_memory': {'zh_TW': '記憶', 'zh_CN': '记忆', 'en': 'Memory'},
     'char_tab_saved': {'zh_TW': '收藏', 'zh_CN': '收藏', 'en': 'Saved'},
     'char_use': {'zh_TW': '交流', 'zh_CN': '交流', 'en': 'Talk'},
@@ -1059,7 +1264,7 @@ class L {
     'sticker_char_fallback': {'zh_TW': '角色', 'zh_CN': '角色', 'en': 'Character'},
 
     // ── theme presets ──
-    'theme_preset_dawn': {'zh_TW': '晨光', 'zh_CN': '晨光', 'en': 'Dawn'},
+    'theme_preset_dawn': {'zh_TW': '曦光', 'zh_CN': '曦光', 'en': 'Dawn'},
     'theme_preset_midnight': {
       'zh_TW': '深夜書房',
       'zh_CN': '深夜书房',
@@ -1068,7 +1273,7 @@ class L {
     'theme_preset_bamboo': {'zh_TW': '墨竹', 'zh_CN': '墨竹', 'en': 'Bamboo'},
     'theme_preset_ivory': {'zh_TW': '象牙白', 'zh_CN': '象牙白', 'en': 'Ivory'},
     'theme_preset_amber': {'zh_TW': '琥珀', 'zh_CN': '琥珀', 'en': 'Amber'},
-    'theme_preset_mist': {'zh_TW': '霧紫', 'zh_CN': '雾紫', 'en': 'Mist'},
+    'theme_preset_mist': {'zh_TW': '迷霧', 'zh_CN': '迷雾', 'en': 'Mist'},
     'theme_preset_seafoam': {'zh_TW': '海鹽', 'zh_CN': '海盐', 'en': 'Seafoam'},
     'theme_preset_blush': {'zh_TW': '玫瑰露', 'zh_CN': '玫瑰露', 'en': 'Rose Dew'},
     'theme_preset_bloom': {'zh_TW': '花信', 'zh_CN': '花信', 'en': 'Bloom'},
@@ -1078,6 +1283,11 @@ class L {
       'zh_CN': '夜灯',
       'en': 'Night Lamp',
     },
+    'theme_preset_yanci': {
+      'zh_TW': '未洗硯',
+      'zh_CN': '未洗砚',
+      'en': 'Unwashed Inkstone',
+    },
     'theme_preset_tipsy': {'zh_TW': '微醺', 'zh_CN': '微醺', 'en': 'Tipsy'},
     'theme_preset_snow': {'zh_TW': '初雪', 'zh_CN': '初雪', 'en': 'First Snow'},
     'theme_preset_latte': {'zh_TW': '奶咖', 'zh_CN': '奶咖', 'en': 'Latte'},
@@ -1086,7 +1296,126 @@ class L {
       'zh_CN': '海盐苏打',
       'en': 'Sea Salt Soda',
     },
-    'theme_preset_neon': {'zh_TW': '霓虹雨', 'zh_CN': '霓虹雨', 'en': 'Neon Rain'},
+    'theme_preset_neon': {'zh_TW': '街角', 'zh_CN': '街角', 'en': 'Street Corner'},
+    'theme_preset_changan': {'zh_TW': '長安', 'zh_CN': '长安', 'en': "Chang'an"},
+    'theme_preset_taro': {'zh_TW': '奶芋', 'zh_CN': '奶芋', 'en': 'Taro Milk'},
+    'theme_preset_tidal': {'zh_TW': '潮汐', 'zh_CN': '潮汐', 'en': 'Tides'},
+    'theme_preset_blaze': {'zh_TW': '燎', 'zh_CN': '燎', 'en': 'Blaze'},
+    'theme_preset_neonpink': {
+      'zh_TW': '夜櫻',
+      'zh_CN': '夜樱',
+      'en': 'Night Sakura',
+    },
+    'theme_preset_swallow': {
+      'zh_TW': '春·燕',
+      'zh_CN': '春·燕',
+      'en': 'Spring Swallow',
+    },
+    'theme_subtitle_dawn': {
+      'zh_TW': '清晨透進紗簾的光',
+      'zh_CN': '清晨透进纱帘的光',
+      'en': 'Morning light through the curtains',
+    },
+    'theme_subtitle_midnight': {
+      'zh_TW': '同一個房間入了夜',
+      'zh_CN': '同一个房间入了夜',
+      'en': 'The same room after nightfall',
+    },
+    'theme_subtitle_bamboo': {
+      'zh_TW': '竹林裡的書齋',
+      'zh_CN': '竹林里的书斋',
+      'en': 'A study in the bamboo grove',
+    },
+    'theme_subtitle_ivory': {
+      'zh_TW': '窗外透進來的一點天色',
+      'zh_CN': '窗外透进来的一点天色',
+      'en': 'A trace of sky through the window',
+    },
+    'theme_subtitle_mist': {
+      'zh_TW': '凌晨四點的霧',
+      'zh_CN': '凌晨四点的雾',
+      'en': 'Fog at four in the morning',
+    },
+    'theme_subtitle_bloom': {
+      'zh_TW': '淡紫裡的粉玫瑰',
+      'zh_CN': '淡紫里的粉玫瑰',
+      'en': 'Pink roses in soft violet',
+    },
+    'theme_subtitle_iced': {
+      'zh_TW': '清冷透亮的神經碎片',
+      'zh_CN': '清冷透亮的神经碎片',
+      'en': 'Cool, luminous neural fragments',
+    },
+    'theme_subtitle_nightlamp': {
+      'zh_TW': '小屋熄燈後剩的那一盞',
+      'zh_CN': '小屋熄灯后剩的那一盏',
+      'en': 'The one lamp left in the cottage',
+    },
+    'theme_subtitle_yanci': {
+      'zh_TW': '寫完最後一筆沒有收',
+      'zh_CN': '写完最后一笔没有收',
+      'en': 'The final stroke, left unfinished',
+    },
+    'theme_subtitle_tipsy': {
+      'zh_TW': '一杯之後的體溫',
+      'zh_CN': '一杯之后的体温',
+      'en': 'Warmth after one drink',
+    },
+    'theme_subtitle_snow': {
+      'zh_TW': '世界安靜下來的那一刻',
+      'zh_CN': '世界安静下来的那一刻',
+      'en': 'The moment the world goes quiet',
+    },
+    'theme_subtitle_latte': {
+      'zh_TW': '奶泡上的一圈拉花',
+      'zh_CN': '奶泡上的一圈拉花',
+      'en': 'A swirl of latte art',
+    },
+    'theme_subtitle_blush': {
+      'zh_TW': '一滴暈開在指尖',
+      'zh_CN': '一滴晕开在指尖',
+      'en': 'A drop blooming on your fingertips',
+    },
+    'theme_subtitle_soda': {
+      'zh_TW': '氣泡正在往上竄',
+      'zh_CN': '气泡正在往上窜',
+      'en': 'Bubbles rushing upward',
+    },
+    'theme_subtitle_neon': {
+      'zh_TW': '柏油路上的積水剛好映出街口綠燈',
+      'zh_CN': '柏油路上的积水刚好映出街口绿灯',
+      'en': 'Puddles on the asphalt catching the green light',
+    },
+    'theme_subtitle_changan': {
+      'zh_TW': '十二樓前的朱牆',
+      'zh_CN': '十二楼前的朱墙',
+      'en': 'Vermilion walls before the twelve towers',
+    },
+    'theme_subtitle_taro': {
+      'zh_TW': '芋泥加了一點牛奶',
+      'zh_CN': '芋泥加了一点牛奶',
+      'en': 'Taro with a splash of milk',
+    },
+    'theme_subtitle_tidal': {
+      'zh_TW': '退潮後沙灘上的水痕',
+      'zh_CN': '退潮后沙滩上的水痕',
+      'en': 'Watermarks left after the tide',
+    },
+    'theme_subtitle_blaze': {
+      'zh_TW': '餘燼裡最後一點橙光',
+      'zh_CN': '余烬里最后一点橙光',
+      'en': 'The last orange glow in the embers',
+    },
+    'theme_subtitle_neonpink': {
+      'zh_TW': '長夜無聲，落櫻微光。',
+      'zh_CN': '长夜无声，落樱微光。',
+      'en': 'In the quiet of the night, cherry blossoms softly glow.',
+    },
+    'theme_subtitle_swallow': {
+      'zh_TW': '燕子歸來的雨後',
+      'zh_CN': '燕子归来的雨后',
+      'en': 'Swallows returning after the rain',
+    },
 
     // ── home ──
     'note_hint': {

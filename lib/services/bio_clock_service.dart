@@ -1,8 +1,12 @@
 import 'dart:convert';
 import 'dart:math';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../memory/database.dart';
+import 'api_adapter.dart';
+import 'bio_clock_routine_evidence.dart';
+import 'character_timeline_service.dart';
+import 'deferred_prompt.dart';
 import 'locale_strings.dart';
+import 'settings/memory_settings.dart';
 
 /// ═══════════════════════════════════════════════════════════════
 /// 生物鐘系統
@@ -41,6 +45,8 @@ class ClockHabit {
   final String content;
   final List<String> keywords;
   final DateTime createdAt;
+  final String source;
+  final bool paused;
   DateTime? lastTriggeredAt;
 
   ClockHabit({
@@ -50,8 +56,30 @@ class ClockHabit {
     required this.content,
     required this.keywords,
     required this.createdAt,
+    this.source = 'learned',
+    this.paused = false,
     this.lastTriggeredAt,
   });
+
+  ClockHabit copyWith({
+    int? hour,
+    int? minute,
+    String? content,
+    List<String>? keywords,
+    String? source,
+    bool? paused,
+    DateTime? lastTriggeredAt,
+  }) => ClockHabit(
+    id: id,
+    hour: hour ?? this.hour,
+    minute: minute ?? this.minute,
+    content: content ?? this.content,
+    keywords: keywords ?? this.keywords,
+    createdAt: createdAt,
+    source: source ?? this.source,
+    paused: paused ?? this.paused,
+    lastTriggeredAt: lastTriggeredAt ?? this.lastTriggeredAt,
+  );
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -60,6 +88,8 @@ class ClockHabit {
     'content': content,
     'keywords': keywords,
     'created_at': createdAt.toIso8601String(),
+    'source': source,
+    'paused': paused,
     'last_triggered_at': lastTriggeredAt?.toIso8601String(),
   };
 
@@ -72,6 +102,8 @@ class ClockHabit {
         .map((e) => e.toString())
         .toList(),
     createdAt: DateTime.parse(j['created_at'] as String),
+    source: j['source'] as String? ?? 'learned',
+    paused: j['paused'] as bool? ?? false,
     lastTriggeredAt: j['last_triggered_at'] != null
         ? DateTime.parse(j['last_triggered_at'] as String)
         : null,
@@ -105,18 +137,35 @@ class BioClockData {
   DateTime? firstClockAt;
   DateTime? lastCalibrateAt;
   DateTime? lastInjectAt;
+  String? lastDedupPromptKey;
+  DateTime? lastDedupPromptAt;
   int nextId;
   List<PendingDedup> pendingDedup;
+  List<String> deliveredSetupKeys;
+  DateTime? lastSetupPromptAt;
+  DateTime? lastDayPhaseEvaluatedAt;
+  String? lastDayPhaseKey;
+  int? manualSleepMinutes;
+  DateTime? lastManualSleepTriggeredAt;
 
   BioClockData({
     List<ClockHabit>? habits,
     this.firstClockAt,
     this.lastCalibrateAt,
     this.lastInjectAt,
+    this.lastDedupPromptKey,
+    this.lastDedupPromptAt,
     this.nextId = 1,
     List<PendingDedup>? pendingDedup,
+    List<String>? deliveredSetupKeys,
+    this.lastSetupPromptAt,
+    this.lastDayPhaseEvaluatedAt,
+    this.lastDayPhaseKey,
+    this.manualSleepMinutes,
+    this.lastManualSleepTriggeredAt,
   }) : habits = habits ?? [],
-       pendingDedup = pendingDedup ?? [];
+       pendingDedup = pendingDedup ?? [],
+       deliveredSetupKeys = deliveredSetupKeys ?? [];
 
   Map<String, dynamic> toJson() => {
     'habits': habits.map((h) => h.toJson()).toList(),
@@ -124,7 +173,16 @@ class BioClockData {
       'first_clock_at': firstClockAt?.toIso8601String(),
       'last_calibrate_at': lastCalibrateAt?.toIso8601String(),
       'last_inject_at': lastInjectAt?.toIso8601String(),
+      'last_dedup_prompt_key': lastDedupPromptKey,
+      'last_dedup_prompt_at': lastDedupPromptAt?.toIso8601String(),
       'next_id': nextId,
+      'delivered_setup_keys': deliveredSetupKeys,
+      'last_setup_prompt_at': lastSetupPromptAt?.toIso8601String(),
+      'last_day_phase_evaluated_at': lastDayPhaseEvaluatedAt?.toIso8601String(),
+      'last_day_phase_key': lastDayPhaseKey,
+      'manual_sleep_minutes': manualSleepMinutes,
+      'last_manual_sleep_triggered_at': lastManualSleepTriggeredAt
+          ?.toIso8601String(),
     },
     'pending_dedup': pendingDedup.map((d) => d.toJson()).toList(),
   };
@@ -144,7 +202,25 @@ class BioClockData {
       lastInjectAt: meta['last_inject_at'] != null
           ? DateTime.parse(meta['last_inject_at'] as String)
           : null,
+      lastDedupPromptKey: meta['last_dedup_prompt_key'] as String?,
+      lastDedupPromptAt: meta['last_dedup_prompt_at'] != null
+          ? DateTime.parse(meta['last_dedup_prompt_at'] as String)
+          : null,
       nextId: meta['next_id'] as int? ?? 1,
+      deliveredSetupKeys: (meta['delivered_setup_keys'] as List<dynamic>? ?? [])
+          .map((value) => value.toString())
+          .toList(),
+      lastSetupPromptAt: meta['last_setup_prompt_at'] != null
+          ? DateTime.parse(meta['last_setup_prompt_at'] as String)
+          : null,
+      lastDayPhaseEvaluatedAt: meta['last_day_phase_evaluated_at'] != null
+          ? DateTime.parse(meta['last_day_phase_evaluated_at'] as String)
+          : null,
+      lastDayPhaseKey: meta['last_day_phase_key'] as String?,
+      manualSleepMinutes: meta['manual_sleep_minutes'] as int?,
+      lastManualSleepTriggeredAt: meta['last_manual_sleep_triggered_at'] != null
+          ? DateTime.parse(meta['last_manual_sleep_triggered_at'] as String)
+          : null,
       pendingDedup: (j['pending_dedup'] as List<dynamic>? ?? [])
           .map((e) => PendingDedup.fromJson(e as Map<String, dynamic>))
           .toList(),
@@ -172,6 +248,20 @@ class BioClockService {
 
   /// 單一習慣冷卻（小時）：16h 內同一習慣不重複觸發
   static const int kHabitCooldownHours = 16;
+
+  /// 習慣不足時仍會繼續學習，但最多每 72h 提供一次學習機會。
+  static const int kSetupRetryHours = 72;
+
+  /// 推測作息時最多回看幾天、幾件時間線上的事。
+  static const int kTimelineClueDays = 7;
+  static const int kTimelineClueEvents = 15;
+
+  /// 粗粒度時段最多每 30 分鐘重新評估一次。
+  static const int kDayPhaseEvaluationMinutes = 30;
+
+  /// 未解決的同一組重複習慣，最多每 12h 提醒一次。這只限制整理提示，
+  /// 不會擋住當前時段提醒、校準或構建提示。
+  static const int kDedupPromptCooldownHours = 12;
 
   /// 白名單：免 16h 冷卻（可早晚各一次）
   static const kBidailyKeywords = ['洗澡', '刷牙', '上廁所', '運動'];
@@ -238,6 +328,85 @@ class BioClockService {
     );
   }
 
+  static Future<List<ClockHabit>> listHabits(String characterId) async {
+    final data = await _load(characterId);
+    final habits = data.habits.map((habit) => habit.copyWith()).toList();
+    habits.sort((a, b) => a.totalMinutes.compareTo(b.totalMinutes));
+    return habits;
+  }
+
+  static Future<int?> manualSleepMinutes(String characterId) async =>
+      (await _load(characterId)).manualSleepMinutes;
+
+  static Future<bool> updateHabit(
+    String characterId,
+    int habitId, {
+    required int hour,
+    required int minute,
+    required String content,
+    required List<String> keywords,
+  }) async {
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return false;
+    final normalizedContent = content.trim();
+    final normalizedKeywords = keywords
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty)
+        .toSet()
+        .toList();
+    if (normalizedContent.isEmpty || normalizedKeywords.isEmpty) return false;
+    final data = await _load(characterId);
+    final index = data.habits.indexWhere((habit) => habit.id == habitId);
+    if (index < 0) return false;
+    data.habits[index] = data.habits[index].copyWith(
+      hour: hour,
+      minute: minute,
+      content: normalizedContent,
+      keywords: normalizedKeywords,
+      source: 'manual',
+    );
+    await _save(characterId, data);
+    return true;
+  }
+
+  static Future<void> setHabitPaused(
+    String characterId,
+    int habitId,
+    bool paused,
+  ) async {
+    final data = await _load(characterId);
+    final index = data.habits.indexWhere((habit) => habit.id == habitId);
+    if (index < 0 || data.habits[index].paused == paused) return;
+    data.habits[index] = data.habits[index].copyWith(paused: paused);
+    await _save(characterId, data);
+  }
+
+  static Future<void> deleteHabit(String characterId, int habitId) async {
+    final data = await _load(characterId);
+    data.habits.removeWhere((habit) => habit.id == habitId);
+    data.pendingDedup.removeWhere(
+      (pending) =>
+          pending.existingId == habitId || pending.newHabit.id == habitId,
+    );
+    await _save(characterId, data);
+  }
+
+  static Future<void> setManualSleepTime(
+    String characterId, {
+    int? hour,
+    int? minute,
+  }) async {
+    if ((hour == null) != (minute == null)) {
+      throw ArgumentError('hour and minute must both be set or both be null');
+    }
+    if (hour != null && (hour < 0 || hour > 23 || minute! < 0 || minute > 59)) {
+      throw ArgumentError('invalid sleep time');
+    }
+    final data = await _load(characterId);
+    data.manualSleepMinutes = hour == null ? null : hour * 60 + minute!;
+    data.lastManualSleepTriggeredAt = null;
+    await _save(characterId, data);
+  }
+
   // ─────────────────────────────────────────────
   // B. 寫入 + 去重
   // ─────────────────────────────────────────────
@@ -250,9 +419,20 @@ class BioClockService {
     required int minute,
     required String content,
     required List<String> keywords,
+    String source = 'learned',
+    String visibleReply = '',
+    String userName = '',
   }) async {
     if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return false;
     if (content.isEmpty || keywords.isEmpty) return false;
+    if (source != 'manual' &&
+        !BioClockRoutineEvidence.isOwnRoutine(
+          visibleReply: visibleReply,
+          content: content,
+          userName: userName,
+        )) {
+      return false;
+    }
 
     final data = await _load(characterId);
 
@@ -267,6 +447,7 @@ class BioClockService {
       content: content,
       keywords: keywords,
       createdAt: now,
+      source: source,
     );
     data.nextId++;
 
@@ -320,6 +501,10 @@ class BioClockService {
     data.pendingDedup.removeWhere(
       (d) => d.existingId == keepId || d.newHabit.id == keepId,
     );
+    if (data.lastDedupPromptKey == _dedupKey(pending)) {
+      data.lastDedupPromptKey = null;
+      data.lastDedupPromptAt = null;
+    }
 
     await _save(characterId, data);
   }
@@ -339,6 +524,8 @@ class BioClockService {
     }
     data.habits.removeWhere((h) => toRemove.contains(h.id));
     data.pendingDedup.clear();
+    data.lastDedupPromptKey = null;
+    data.lastDedupPromptAt = null;
 
     await _save(characterId, data);
   }
@@ -347,8 +534,8 @@ class BioClockService {
   // C. 觸發（±2h 窗口、冷卻、白名單）
   // ─────────────────────────────────────────────
 
-  /// 檢查是否該注入生物鐘提示。返回提示文本或空字串。
-  /// 有副作用：更新 lastInjectAt 和 lastTriggeredAt。
+  /// 檢查是否該注入生物鐘提示。生成階段只讀；只有請求成功後
+  /// [DeferredPrompt.commit] 才更新 lastInjectAt / lastTriggeredAt。
   /// 習慣清單（靜態注入用）。
   /// 模型以前看不到本地已存的習慣 → 反覆記重複條目，dedup 只能事後補救。
   /// 清單放靜態 prompt：模型隨時看得到 ①②③ 全貌，從根上不重複；
@@ -356,16 +543,29 @@ class BioClockService {
   /// 「此刻時段觸發」的提醒仍走動態（triggerPrompt），職責分開。
   static Future<String> habitListPrompt(String characterId) async {
     final data = await _load(characterId);
-    if (data.habits.isEmpty) return '';
-    final sorted = [...data.habits]
+    final active = data.habits.where((habit) => !habit.paused).toList();
+    if (active.isEmpty && data.manualSleepMinutes == null) return '';
+    final sorted = [...active]
       ..sort((a, b) => a.totalMinutes.compareTo(b.totalMinutes));
     final buf = StringBuffer();
     buf.writeln(
       L.pick(
-        en: '【Your bio-clock habits (${data.habits.length}/$kMaxHabits recorded)】',
-        zhTW: '【你的生物鐘習慣（已記錄 ${data.habits.length}/$kMaxHabits 條）】',
+        en: '【Your own bio-clock habits (${active.length}/$kMaxHabits active, character only — not the user)】',
+        zhTW: '【你自己的生物鐘習慣（角色本人作息，非 user；啟用 ${active.length}/$kMaxHabits 條）】',
+        zhCN: '【你自己的生物钟习惯（角色本人作息，非 user；启用 ${active.length}/$kMaxHabits 条）】',
       ),
     );
+    if (data.manualSleepMinutes case final sleepMinutes?) {
+      final hh = (sleepMinutes ~/ 60).toString().padLeft(2, '0');
+      final mm = (sleepMinutes % 60).toString().padLeft(2, '0');
+      buf.writeln(
+        L.pick(
+          en: '★ $hh:$mm explicit sleep schedule (always authoritative)',
+          zhTW: '★ $hh:$mm 明確設定的睡眠時間（永遠優先）',
+          zhCN: '★ $hh:$mm 明确设定的睡眠时间（永远优先）',
+        ),
+      );
+    }
     for (final h in sorted) {
       final hh = h.hour.toString().padLeft(2, '0');
       final mm = h.minute.toString().padLeft(2, '0');
@@ -398,12 +598,17 @@ class BioClockService {
     Set<int> knownIds,
   ) async {
     final data = await _load(characterId);
-    final fresh = data.habits.where((h) => !knownIds.contains(h.id)).toList()
-      ..sort((a, b) => a.totalMinutes.compareTo(b.totalMinutes));
+    final fresh =
+        data.habits.where((h) => !h.paused && !knownIds.contains(h.id)).toList()
+          ..sort((a, b) => a.totalMinutes.compareTo(b.totalMinutes));
     if (fresh.isEmpty) return '';
     final buf = StringBuffer();
     buf.writeln(
-      L.pick(en: '【Habits recorded in this window】', zhTW: '【本窗口新記的習慣】'),
+      L.pick(
+        en: '【Your routines recorded in this window】',
+        zhTW: '【本窗口新記的你的作息】',
+        zhCN: '【本窗口新记的你的作息】',
+      ),
     );
     for (final h in fresh) {
       final hh = h.hour.toString().padLeft(2, '0');
@@ -416,23 +621,27 @@ class BioClockService {
     return buf.toString().trimRight();
   }
 
-  static Future<String> triggerPrompt(String characterId) async {
+  static Future<DeferredPrompt> triggerPrompt(String characterId) async {
     final data = await _load(characterId);
-    if (data.habits.isEmpty) return '';
+    final activeHabits = data.habits.where((habit) => !habit.paused).toList();
+    if (activeHabits.isEmpty && data.manualSleepMinutes == null) {
+      return DeferredPrompt.empty();
+    }
 
     final now = DateTime.now();
 
     // 3h 注入冷卻
     if (data.lastInjectAt != null) {
       final elapsed = now.difference(data.lastInjectAt!).inHours;
-      if (elapsed < kInjectCooldownHours) return '';
+      if (elapsed < kInjectCooldownHours) return DeferredPrompt.empty();
     }
 
     // 查 ±2h 窗口內的習慣
     final nowMinutes = now.hour * 60 + now.minute;
     final matched = <ClockHabit>[];
 
-    for (final h in data.habits) {
+    for (final h in activeHabits) {
+      if (data.manualSleepMinutes != null && _isSleepHabit(h)) continue;
       if (!_inWindow(nowMinutes, h.totalMinutes, kTriggerWindowHours * 60)) {
         continue;
       }
@@ -450,7 +659,29 @@ class BioClockService {
       matched.add(h);
     }
 
-    if (matched.isEmpty) return '';
+    final manualSleepMinutes = data.manualSleepMinutes;
+    if (manualSleepMinutes != null &&
+        _inWindow(nowMinutes, manualSleepMinutes, kTriggerWindowHours * 60) &&
+        (data.lastManualSleepTriggeredAt == null ||
+            now.difference(data.lastManualSleepTriggeredAt!).inHours >=
+                kHabitCooldownHours)) {
+      matched.add(
+        ClockHabit(
+          id: -1,
+          hour: manualSleepMinutes ~/ 60,
+          minute: manualSleepMinutes % 60,
+          content: L.pick(
+            en: 'your explicit sleep schedule',
+            zhTW: '你明確設定的睡眠時間',
+          ),
+          keywords: const <String>['sleep'],
+          createdAt: now,
+          source: 'manual',
+        ),
+      );
+    }
+
+    if (matched.isEmpty) return DeferredPrompt.empty();
 
     // 取最接近當前時間的那條
     matched.sort((a, b) {
@@ -460,14 +691,37 @@ class BioClockService {
     });
     final pick = matched.first;
 
-    // 更新觸發時間
-    pick.lastTriggeredAt = now;
-    data.lastInjectAt = now;
-    await _save(characterId, data);
-
     final pickTime =
         '${pick.hour.toString().padLeft(2, '0')}:${pick.minute.toString().padLeft(2, '0')}';
-    return '${L.pick(en: '【Bio Clock Reminder】You have a habit around ', zhTW: '【生物鐘提醒】你在 ')}$pickTime${L.pick(en: ': ', zhTW: ' 左右有習慣：')}${pick.content}${L.pick(en: ' (This is the habit time, not the current time; follow 【Time】 for the current time.)', zhTW: '（這是習慣時間，不是現在的時間，以【時間】為準）')}';
+    final prompt =
+        '${L.pick(en: '【Bio Clock Reminder】You have a habit around ', zhTW: '【生物鐘提醒】你在 ')}$pickTime${L.pick(en: ': ', zhTW: ' 左右有習慣：')}${pick.content}${L.pick(en: ' (This is the habit time, not the current time; follow 【Time】 for the current time.)', zhTW: '（這是習慣時間，不是現在的時間，以【時間】為準）')}';
+    final pickedId = pick.id;
+    return DeferredPrompt(
+      prompt,
+      onCommit: () async {
+        final latest = await _load(characterId);
+        if (pickedId == -1) {
+          if (latest.manualSleepMinutes != manualSleepMinutes) return;
+          if (latest.lastManualSleepTriggeredAt == null ||
+              latest.lastManualSleepTriggeredAt!.isBefore(now)) {
+            latest.lastManualSleepTriggeredAt = now;
+          }
+        } else {
+          final current = latest.habits
+              .where((h) => h.id == pickedId)
+              .firstOrNull;
+          if (current == null || current.paused) return;
+          if (current.lastTriggeredAt == null ||
+              current.lastTriggeredAt!.isBefore(now)) {
+            current.lastTriggeredAt = now;
+          }
+        }
+        if (latest.lastInjectAt == null || latest.lastInjectAt!.isBefore(now)) {
+          latest.lastInjectAt = now;
+        }
+        await _save(characterId, latest);
+      },
+    );
   }
 
   /// 時間窗口判定（處理跨午夜）
@@ -482,20 +736,27 @@ class BioClockService {
     return diff < 720 ? diff : 1440 - diff;
   }
 
+  static bool _isSleepHabit(ClockHabit habit) => habit.keywords.any((keyword) {
+    final value = keyword.toLowerCase();
+    return value.contains('睡') || value.contains('sleep');
+  });
+
   // ─────────────────────────────────────────────
   // D. 校準（頻率遞減）
   // ─────────────────────────────────────────────
 
-  /// 檢查是否該發校準 prompt。返回校準文本或空字串。
-  /// 有副作用：更新 lastCalibrateAt。
-  static Future<String> calibratePrompt(String characterId) async {
+  /// 檢查是否該發校準 prompt。生成階段只讀；請求成功後才提交時間。
+  static Future<DeferredPrompt> calibratePrompt(String characterId) async {
     final data = await _load(characterId);
-    if (data.habits.isEmpty && data.firstClockAt == null) return '';
+    final activeHabits = data.habits.where((habit) => !habit.paused).toList();
+    if (activeHabits.isEmpty) {
+      return DeferredPrompt.empty();
+    }
 
     final now = DateTime.now();
 
     // 首次寫入前不校準
-    if (data.firstClockAt == null) return '';
+    if (data.firstClockAt == null) return DeferredPrompt.empty();
 
     // 計算角色年齡（天）和校準間隔
     final ageDays = now.difference(data.firstClockAt!).inDays;
@@ -508,9 +769,12 @@ class BioClockService {
     }
 
     // 是否到期
-    if (data.lastCalibrateAt != null) {
+    if (data.lastCalibrateAt == null) {
+      final sinceFirst = now.difference(data.firstClockAt!).inDays;
+      if (sinceFirst < interval) return DeferredPrompt.empty();
+    } else {
       final sinceLast = now.difference(data.lastCalibrateAt!).inDays;
-      if (sinceLast < interval) return '';
+      if (sinceLast < interval) return DeferredPrompt.empty();
     }
 
     // 組裝校準 prompt
@@ -519,19 +783,21 @@ class BioClockService {
       L.pick(
         en: '【Bio Clock Calibration】These are your current routines. Use a tag only if you want to adjust one; otherwise leave them unchanged:',
         zhTW: '【生物鐘校準】以下是你目前的作息習慣，如有想調整的用標籤回覆，沒有就不用動：',
+        zhCN: '【生物钟校准】以下是你目前的作息习惯，如有想调整的用标签回复，没有就不用动：',
       ),
     );
-    for (int i = 0; i < data.habits.length; i++) {
-      final h = data.habits[i];
+    for (final h in activeHabits) {
       final timeStr =
           '${h.hour.toString().padLeft(2, '0')}:${h.minute.toString().padLeft(2, '0')}';
-      buf.writeln('${_circledNum(i + 1)} $timeStr ${h.content}');
+      buf.writeln('${_circledNum(h.id)} $timeStr ${h.content}');
     }
     buf.writeln(
       L.pick(
         en: 'Format: <clock_update>${_circledNum(1)}|HH:MM new content @keywords</clock_update> or <clock_del>${_circledNum(1)}</clock_del>, or add <clock>HH:MM content @keywords</clock>.',
         zhTW:
             '格式：<clock_update>${_circledNum(1)}|HH:MM 新內容 @關鍵詞</clock_update> 或 <clock_del>${_circledNum(1)}</clock_del> 或新增 <clock>HH:MM 內容 @關鍵詞</clock>',
+        zhCN:
+            '格式：<clock_update>${_circledNum(1)}|HH:MM 新内容 @关键词</clock_update> 或 <clock_del>${_circledNum(1)}</clock_del> 或新增 <clock>HH:MM 内容 @关键词</clock>',
       ),
     );
     buf.writeln(
@@ -540,32 +806,56 @@ class BioClockService {
         zhTW: '只改你真的覺得該改的，不需要每次都動。',
       ),
     );
+    buf.writeln(_routineEvidenceRule());
+    final clue = await _timelineClue(characterId, now);
+    if (clue.isNotEmpty) buf.writeln(clue);
     buf.write(
       L.pick(
         en: 'Put tags directly at the end of the reply. Do not discuss or plan routine adjustments in the thought process.',
         zhTW: '標籤直接打在回覆末尾，不要在思考過程中討論或規劃習慣的調整。',
+        zhCN: '标签直接打在回复末尾，不要在思考过程中讨论或规划习惯的调整。',
       ),
     );
 
-    // 更新校準時間
-    data.lastCalibrateAt = now;
-    await _save(characterId, data);
-
-    return buf.toString();
+    return DeferredPrompt(
+      buf.toString(),
+      onCommit: () async {
+        final latest = await _load(characterId);
+        if (latest.lastCalibrateAt == null ||
+            latest.lastCalibrateAt!.isBefore(now)) {
+          latest.lastCalibrateAt = now;
+          await _save(characterId, latest);
+        }
+      },
+    );
   }
 
-  /// 去重提問 prompt（pendingDedup 非空時注入）
-  static Future<String> dedupPrompt(String characterId) async {
+  /// 去重提問 prompt（pendingDedup 非空時注入）。生成階段只讀；同一組
+  /// 重複項只有在提示成功送達後才進入冷卻，失敗請求仍可重試。
+  static Future<DeferredPrompt> dedupPrompt(String characterId) async {
     final data = await _load(characterId);
-    if (data.pendingDedup.isEmpty) return '';
+    if (data.pendingDedup.isEmpty) return DeferredPrompt.empty();
 
     final d = data.pendingDedup.first;
+    final dedupKey = _dedupKey(d);
     final existing = data.habits.where((h) => h.id == d.existingId).firstOrNull;
     if (existing == null) {
       // 已被清理，跳過
       data.pendingDedup.removeAt(0);
+      if (data.lastDedupPromptKey == dedupKey) {
+        data.lastDedupPromptKey = null;
+        data.lastDedupPromptAt = null;
+      }
       await _save(characterId, data);
-      return '';
+      return DeferredPrompt.empty();
+    }
+
+    final now = DateTime.now();
+    if (data.lastDedupPromptKey == dedupKey &&
+        data.lastDedupPromptAt != null &&
+        now.difference(data.lastDedupPromptAt!).inHours <
+            kDedupPromptCooldownHours) {
+      return DeferredPrompt.empty();
     }
 
     final tA =
@@ -581,9 +871,32 @@ class BioClockService {
       en: 'Use <clock_keep>①</clock_keep> or <clock_keep>②</clock_keep> to choose which one to keep; the other will be removed.\nPut the tag directly at the end of the reply and do not discuss it in the thought process.',
       zhTW:
           '請用 <clock_keep>①</clock_keep> 或 <clock_keep>②</clock_keep> 選擇保留哪一條，另一條會被移除。\n標籤直接打在回覆末尾，不要在思考過程中討論。',
+      zhCN:
+          '请用 <clock_keep>①</clock_keep> 或 <clock_keep>②</clock_keep> 选择保留哪一条，另一条会被移除。\n标签直接打在回复末尾，不要在思考过程中讨论。',
     );
-    return '$header\n① $tA ${existing.content}\n② $tB ${d.newHabit.content}\n$instruction';
+    final prompt =
+        '$header\n① $tA ${existing.content}\n② $tB ${d.newHabit.content}\n$instruction';
+    return DeferredPrompt(
+      prompt,
+      onCommit: () async {
+        final latest = await _load(characterId);
+        final stillPending = latest.pendingDedup.any(
+          (pending) => _dedupKey(pending) == dedupKey,
+        );
+        if (!stillPending) return;
+        if (latest.lastDedupPromptKey != dedupKey ||
+            latest.lastDedupPromptAt == null ||
+            latest.lastDedupPromptAt!.isBefore(now)) {
+          latest.lastDedupPromptKey = dedupKey;
+          latest.lastDedupPromptAt = now;
+          await _save(characterId, latest);
+        }
+      },
+    );
   }
+
+  static String _dedupKey(PendingDedup pending) =>
+      '${pending.existingId}:${pending.newHabit.id}';
 
   static String _circledNum(int n) {
     const nums = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
@@ -616,10 +929,19 @@ class BioClockService {
   /// 本輪處理日誌
   static final List<String> lastActionLog = <String>[];
 
+  /// Returns this turn's UI log exactly once, then clears it. Calling this
+  /// while the ability is disabled also discards any stale previous-turn log.
+  static List<String> consumeLastActionLog() {
+    final result = List<String>.unmodifiable(lastActionLog);
+    lastActionLog.clear();
+    return result;
+  }
+
   /// 處理回覆中的 clock 標籤。返回剝離後的文本。
   static Future<String> processReply(
     String text, {
     required String characterId,
+    String userName = '',
   }) async {
     lastActionLog.clear();
     if (!text.contains('<clock') &&
@@ -628,6 +950,11 @@ class BioClockService {
       return text;
     }
     var out = text;
+    final visibleReply = VisibleModelOutput.finalOnly(
+      text.toLowerCase().contains('<inner_voice')
+          ? ThinkingModePolicy.keepHandwrittenThinking(text)
+          : text,
+    );
 
     // <clock>HH:MM 內容 @關鍵詞</clock> → 寫入新習慣
     for (final m in _clockRe.allMatches(text)) {
@@ -640,6 +967,8 @@ class BioClockService {
         minute: parsed.minute,
         content: parsed.content,
         keywords: parsed.keywords,
+        visibleReply: visibleReply,
+        userName: userName,
       );
       if (ok) {
         lastActionLog.add(
@@ -675,21 +1004,13 @@ class BioClockService {
       final newContent = raw.substring(pipeIdx + 1).trim();
       final parsed = _parseClockTag(newContent);
       if (parsed == null) continue;
-
-      final data = await _load(characterId);
-      if (idx < 0 || idx >= data.habits.length) continue;
-      final old = data.habits[idx];
-      data.habits[idx] = ClockHabit(
-        id: old.id,
-        hour: parsed.hour,
-        minute: parsed.minute,
-        content: parsed.content,
-        keywords: parsed.keywords,
-        createdAt: old.createdAt,
-        lastTriggeredAt: old.lastTriggeredAt,
+      await _updateLearnedHabit(
+        characterId,
+        idx + 1,
+        parsed,
+        visibleReply,
+        userName,
       );
-      await _save(characterId, data);
-      lastActionLog.add('🕐 更新習慣 ${_circledNum(idx + 1)} → ${parsed.content}');
     }
     out = out.replaceAll(_clockUpdateRe, '');
 
@@ -700,19 +1021,58 @@ class BioClockService {
       if (idx == null) continue;
 
       final data = await _load(characterId);
-      if (idx < 0 || idx >= data.habits.length) continue;
-      final removed = data.habits.removeAt(idx);
+      final habitId = idx + 1;
+      final pos = data.habits.indexWhere((h) => h.id == habitId);
+      if (pos == -1) continue;
+      final removed = data.habits.removeAt(pos);
+      data.pendingDedup.removeWhere(
+        (pending) =>
+            pending.existingId == habitId || pending.newHabit.id == habitId,
+      );
       await _save(characterId, data);
       lastActionLog.add('🕐 刪除習慣 ${removed.content}');
     }
     out = out.replaceAll(_clockDelRe, '');
 
     for (final m in _toolCallsRe.allMatches(text)) {
-      await _processToolCallBlock(characterId, m.group(0)!);
+      await _processToolCallBlock(
+        characterId,
+        m.group(0)!,
+        visibleReply,
+        userName,
+      );
     }
     out = out.replaceAll(_toolCallsRe, '');
 
     return out.trim();
+  }
+
+  static Future<void> _updateLearnedHabit(
+    String characterId,
+    int habitId,
+    _ClockParsed parsed,
+    String visibleReply,
+    String userName,
+  ) async {
+    if (!BioClockRoutineEvidence.isOwnRoutine(
+      visibleReply: visibleReply,
+      content: parsed.content,
+      userName: userName,
+    )) {
+      return;
+    }
+    final data = await _load(characterId);
+    // 圈號為持久 habit ID，刪過記錄後不能用列表位置更新。
+    final pos = data.habits.indexWhere((habit) => habit.id == habitId);
+    if (pos == -1) return;
+    data.habits[pos] = data.habits[pos].copyWith(
+      hour: parsed.hour,
+      minute: parsed.minute,
+      content: parsed.content,
+      keywords: parsed.keywords,
+    );
+    await _save(characterId, data);
+    lastActionLog.add('🕐 更新習慣 ${_circledNum(habitId)} → ${parsed.content}');
   }
 
   /// 解析 `<clock>` 標籤內容：HH:MM 內容 @關鍵詞1,關鍵詞2
@@ -757,6 +1117,8 @@ class BioClockService {
   static Future<void> _processToolCallBlock(
     String characterId,
     String block,
+    String visibleReply,
+    String userName,
   ) async {
     final nameMatch = RegExp(
       r'''name\s*=\s*["']([^"']+)["']''',
@@ -787,6 +1149,8 @@ class BioClockService {
         minute: parsed.minute,
         content: parsed.content,
         keywords: parsed.keywords,
+        visibleReply: visibleReply,
+        userName: userName,
       );
       if (ok) {
         lastActionLog.add(
@@ -816,25 +1180,13 @@ class BioClockService {
       final keywordsRaw = param('keywords') ?? param('keyword') ?? content;
       final parsed = _parseClockTag('$time $content @$keywordsRaw');
       if (idx == null || parsed == null) return;
-      final data = await _load(characterId);
-      // 圈號顯示的是 habit.id（habitListPrompt 用 _circledNum(h.id)），
-      // 不是列表位置——刪過習慣後 id 與下標錯位，按位置改會改錯條。
-      // 一律按 durable id 反查；查不到＝已刪或模型亂編，丟棄。
-      final habitId = idx + 1;
-      final pos = data.habits.indexWhere((h) => h.id == habitId);
-      if (pos == -1) return;
-      final old = data.habits[pos];
-      data.habits[pos] = ClockHabit(
-        id: old.id,
-        hour: parsed.hour,
-        minute: parsed.minute,
-        content: parsed.content,
-        keywords: parsed.keywords,
-        createdAt: old.createdAt,
-        lastTriggeredAt: old.lastTriggeredAt,
+      await _updateLearnedHabit(
+        characterId,
+        idx + 1,
+        parsed,
+        visibleReply,
+        userName,
       );
-      await _save(characterId, data);
-      lastActionLog.add('🕐 更新習慣 ${_circledNum(habitId)} → ${parsed.content}');
       return;
     }
 
@@ -847,6 +1199,10 @@ class BioClockService {
       final pos = data.habits.indexWhere((h) => h.id == habitId);
       if (pos == -1) return;
       final removed = data.habits.removeAt(pos);
+      data.pendingDedup.removeWhere(
+        (pending) =>
+            pending.existingId == habitId || pending.newHabit.id == habitId,
+      );
       await _save(characterId, data);
       lastActionLog.add('🕐 刪除習慣 ${removed.content}');
     }
@@ -878,182 +1234,291 @@ class BioClockService {
   // F. Ability Prompt
   // ─────────────────────────────────────────────
 
-  /// 教模型使用 `<clock>` 標籤（工具清單式）
+  /// 自動新增與更新共用同一個規則，與本地寫入檢查（只擋別人的、一次性的）對齊。
+  static String _routineEvidenceRule() => L.pick(
+    en: 'If something is part of your own regular life, record it with an approximate time; you do not have to state the habit in your visible reply. Write only what you do (e.g. 08:00, "drink coffee"). Skip the user\'s or anyone else\'s routine, one-off events and future plans.',
+    zhTW:
+        '屬於你自己生活裡固定會做的事，有大概的時間就可以記或更新，不必在正文裡特地說出來。內容只寫你做的事（例如 08:00、喝咖啡）。user 或別人的作息、只發生一次的事、還沒開始的計劃不要記。',
+    zhCN:
+        '属于你自己生活里固定会做的事，有大概的时间就可以记或更新，不必在正文里特地说出来。内容只写你做的事（例如 08:00、喝咖啡）。user 或别人的作息、只发生一次的事、还没开始的计划不要记。',
+  );
+
+  /// 教模型使用 clock.record（工具清單式）。
   static String abilityPrompt() {
-    if (L.locale == 'en') {
-      return '''■ Bio Clock
-  <clock>HH:MM activity @keyword1,keyword2</clock>
-  Record stable routines when they naturally appear: sleep, meals, shower, work, commute, exercise, medicine, recurring care.
-  Put tags at the very end. Tags are invisible; never explain them in the normal reply. Up to 10 habits.''';
-    }
-    return L.pick(
-      en: '',
-      zhTW: '''■ 生物鐘
-  <clock>HH:MM 活動內容 @關鍵詞1,關鍵詞2</clock>
-  自然出現穩定作息時記錄：睡覺、吃飯、洗澡、工作、通勤、運動、吃藥、固定照顧等。
-  標籤放在回覆末尾，對 user 不可見；正文不要解釋你在記錄。上限 10 條。''',
+    final prompt = L.pick(
+      en: '''■ Bio Clock (Character's Own Routine)
+  {"type":"clock.record","arguments":{"time":"HH:MM","content":"activity","keywords":["keyword"]}}
+  Record ONLY YOUR OWN (the character's) stable daily routines when they naturally appear: sleep, meals, shower, work, commute, exercise, medicine, recurring care.
+  Never record the user's schedule or habits into your bio clock. Private actions are invisible; never explain them in the normal reply. Up to 10 habits.''',
+      zhTW: '''■ 生物鐘（角色本人的作息）
+  {"type":"clock.record","arguments":{"time":"HH:MM","content":"活動內容","keywords":["關鍵詞"]}}
+  只記錄「你自己（角色本人）」自然出現的穩定作息：睡覺、吃飯、洗澡、工作、通勤、運動、吃藥、固定照顧等。
+  不要把 user 的作息記進你的生物鐘。私有動作對 user 不可見；正文不要解釋你在記錄。上限 10 條。''',
+      zhCN: '''■ 生物钟（角色本人的作息）
+  {"type":"clock.record","arguments":{"time":"HH:MM","content":"活动内容","keywords":["关键词"]}}
+  只记录“你自己（角色本人）”自然出现的稳定作息：睡觉、吃饭、洗澡、工作、通勤、运动、吃药、固定照顾等。
+  不要把 user 的作息记进你的生物钟。私有动作对 user 不可见；正文不要解释你在记录。上限 10 条。''',
     );
+    return '$prompt\n${_routineEvidenceRule()}';
   }
 
   // ─────────────────────────────────────────────
   // G. 疲勞追蹤（作息偏差 → 健康影響）
   // ─────────────────────────────────────────────
 
-  /// 疲勞等級閾值
-  static const int kFatigueWindowDays = 7;
-  static const int kFatigueMinBadDays = 3;
-  static const Duration kFatigueDeviationThreshold = Duration(hours: 2);
-  static const List<double> kFatigueProbability = [0.10, 0.15, 0.20]; // 低/中/高
+  /// 舊版 API 保留給既有呼叫點；v2 不再從聊天時間推測疲勞或健康狀況。
+  static Future<void> recordLastChatTime(String characterId) async {}
 
-  /// 記錄當天最後對話時間（每輪結束後調用）
-  static Future<void> recordLastChatTime(String characterId) async {
-    final now = DateTime.now();
-    final dateKey =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  static Future<int> fatigueLevel(String characterId) async => 0;
 
-    final prefs = await SharedPreferences.getInstance();
-    final key = 'fatigue_log_$characterId';
-    final raw = prefs.getString(key) ?? '{}';
-    final fatigue = Map<String, String>.from(
-      (Map<String, dynamic>.from(
-        const JsonDecoder().convert(raw) as Map? ?? {},
-      )),
-    );
-    fatigue[dateKey] = now.toIso8601String();
+  static Future<String> fatiguePrompt(String characterId) async => '';
 
-    // 只保留最近 14 天
-    final cutoff = now.subtract(const Duration(days: 14));
-    fatigue.removeWhere((k, v) {
-      try {
-        return DateTime.parse(v).isBefore(cutoff);
-      } catch (_) {
-        return true;
-      }
-    });
-
-    await prefs.setString(key, const JsonEncoder().convert(fatigue));
-  }
-
-  /// 計算疲勞等級（0=正常, 1=低, 2=中, 3=高），根據作息偏差
-  static Future<int> fatigueLevel(String characterId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final key = 'fatigue_log_$characterId';
-    final raw = prefs.getString(key) ?? '{}';
-    final fatigue = Map<String, String>.from(
-      (Map<String, dynamic>.from(
-        const JsonDecoder().convert(raw) as Map? ?? {},
-      )),
-    );
-
+  static Future<DeferredPrompt> dayPhasePrompt(
+    String characterId, {
+    DateTime? at,
+  }) async {
     final data = await _load(characterId);
-    // 找到睡覺習慣
-    final sleepHabit = data.habits
-        .where(
-          (h) => h.keywords.any((k) => k.contains('睡') || k.contains('sleep')),
-        )
-        .toList();
-    if (sleepHabit.isEmpty) return 0; // 沒有睡眠習慣就不算
-
-    final habitTime = sleepHabit.first;
-    final habitMinutes = habitTime.hour * 60 + habitTime.minute;
-
-    // 統計最近 7 天有多少天超過習慣時間 2 小時+
-    int badDays = 0;
-    final now = DateTime.now();
-    for (int i = 0; i < kFatigueWindowDays; i++) {
-      final date = now.subtract(Duration(days: i));
-      final dateKey =
-          '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      final lastChat = fatigue[dateKey];
-      if (lastChat == null) continue;
-
-      try {
-        final chatTime = DateTime.parse(lastChat);
-        var chatMinutes = chatTime.hour * 60 + chatTime.minute;
-        // 處理跨午夜：如果習慣 23:00 但聊到 01:00，chatMinutes 是 60
-        if (chatMinutes < habitMinutes - 720) chatMinutes += 1440;
-        final deviation = chatMinutes - habitMinutes;
-        if (deviation > kFatigueDeviationThreshold.inMinutes) badDays++;
-      } catch (_) {}
+    final now = at ?? DateTime.now();
+    if (data.lastDayPhaseEvaluatedAt != null &&
+        now.difference(data.lastDayPhaseEvaluatedAt!).inMinutes <
+            kDayPhaseEvaluationMinutes) {
+      return DeferredPrompt.empty();
+    }
+    if (data.lastInjectAt != null &&
+        now.difference(data.lastInjectAt!).inHours < kInjectCooldownHours) {
+      return DeferredPrompt.empty();
     }
 
-    if (badDays >= 5) return 3; // 高
-    if (badDays >= 4) return 2; // 中
-    if (badDays >= kFatigueMinBadDays) return 1; // 低
-    return 0;
-  }
-
-  /// 疲勞提示（注入用，空字串 = 不注入）
-  static Future<String> fatiguePrompt(String characterId) async {
-    final level = await fatigueLevel(characterId);
-    if (level == 0) return '';
-
-    // 概率判斷
-    final prob = kFatigueProbability[(level - 1).clamp(0, 2)];
-    final roll = DateTime.now().microsecond / 1000000.0;
-    if (roll > prob) return '';
-
-    if (L.locale == 'en') {
-      const msgs = [
-        '【Body】You haven\'t been sleeping well lately, feeling a bit tired.',
-        '【Body】Several days of poor sleep, your head feels heavy.',
-        '【Body】Your body is protesting — you feel a slight fever coming on.',
-      ];
-      return msgs[(level - 1).clamp(0, 2)];
+    final phase = switch (now.hour) {
+      >= 5 && < 9 => ('early_morning', 'early morning', '清晨'),
+      >= 9 && < 12 => ('morning', 'morning', '上午'),
+      >= 12 && < 14 => ('noon', 'midday', '中午'),
+      >= 14 && < 18 => ('afternoon', 'afternoon', '午後'),
+      >= 18 && < 22 => ('evening', 'evening', '傍晚到夜間'),
+      _ => ('late_night', 'late night', '深夜'),
+    };
+    final date =
+        '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+    final phaseKey = '$date:${phase.$1}';
+    if (data.lastDayPhaseKey == phaseKey) {
+      data.lastDayPhaseEvaluatedAt = now;
+      await _save(characterId, data);
+      return DeferredPrompt.empty();
     }
-    const msgs = [
-      '【身體】你最近睡得不太好，有點累。',
-      '【身體】連續好幾天沒睡好，頭有點沉。',
-      '【身體】身體在抗議了，你覺得有點發燒。',
-    ];
-    return L.pick(en: '', zhTW: msgs[(level - 1).clamp(0, 2)]);
+
+    final prompt = L.pick(
+      en: '【Daily rhythm】It is ${phase.$2} locally. This is neutral context, not a health inference; use it only if it fits naturally.',
+      zhTW: '【生活節律】本地現在是${phase.$3}。這只是中性的時段背景，不是健康推測；自然合適時才引用，也可以忽略。',
+      zhCN:
+          '【生活节律】本地现在是${L.simplifyPromptTemplate(phase.$3)}。这只是中性的时段背景，不是健康推测；自然合适时才引用，也可以忽略。',
+    );
+    return DeferredPrompt(
+      prompt,
+      onCommit: () async {
+        final latest = await _load(characterId);
+        latest.lastDayPhaseKey = phaseKey;
+        latest.lastDayPhaseEvaluatedAt = now;
+        if (latest.lastInjectAt == null || latest.lastInjectAt!.isBefore(now)) {
+          latest.lastInjectAt = now;
+        }
+        await _save(characterId, latest);
+      },
+    );
   }
 
   // ─────────────────────────────────────────────
   // H. 前 7 天生物鐘構建提示
   // ─────────────────────────────────────────────
 
-  /// 生物鐘構建期提示（角色建立後前 7 天，每天第一輪對話發送）
-  /// 返回空字串表示不在構建期或本時段不需要提示
-  static Future<String> setupPrompt(String characterId) async {
-    final data = await _load(characterId);
-    if (data.habits.length >= 3) return ''; // 已有 3+ 習慣，不再提示
+  /// 本輪生物鐘提示的單一入口。實際時段提醒永遠優先；同一組去重提示
+  /// 成功送達後會冷卻，不能長期阻塞校準與構建提示。
+  static Future<DeferredPrompt> turnPrompt(String characterId) async {
+    final trigger = await triggerPrompt(characterId);
+    if (trigger.isNotEmpty) return trigger;
 
-    // 用第一條習慣的時間判斷是否超過 7 天
-    if (data.firstClockAt != null &&
-        DateTime.now().difference(data.firstClockAt!).inDays > 7) {
-      return ''; // 超過 7 天不再提示
+    final dedup = await dedupPrompt(characterId);
+    if (dedup.isNotEmpty) return dedup;
+
+    final calibration = await calibratePrompt(characterId);
+    if (calibration.isNotEmpty) return calibration;
+
+    final setup = await setupPrompt(characterId);
+    if (setup.isNotEmpty) return setup;
+
+    return dayPhasePrompt(characterId);
+  }
+
+  /// 時間線上近期的事，給角色推測自己的作息；只跟著學習與校準提示走，不是每輪都帶。
+  ///
+  /// 時間線只存日期，鐘點取自來源訊息；事情不是當天說的就不寫鐘點。
+  static Future<String> _timelineClue(String characterId, DateTime now) async {
+    if (!await MemorySettings.getTimelineEnabled()) return '';
+    final events = await CharacterTimelineService.getEvents(
+      characterId,
+      from: now.subtract(const Duration(days: kTimelineClueDays)),
+      limit: kTimelineClueEvents,
+    );
+    // 只有一件看不出規律。
+    if (events.length < 2) return '';
+
+    final sourceIds = events
+        .map((event) => event['source_message_id'])
+        .whereType<int>()
+        .toSet()
+        .toList();
+    final saidAt = <int, DateTime>{};
+    if (sourceIds.isNotEmpty) {
+      final db = await DatabaseHelper.database;
+      final rows = await db.query(
+        'messages',
+        columns: ['id', 'created_at'],
+        where: 'id IN (${List.filled(sourceIds.length, '?').join(',')})',
+        whereArgs: sourceIds,
+      );
+      for (final row in rows) {
+        saidAt[row['id'] as int] = DateTime.parse(
+          row['created_at'] as String,
+        ).toLocal();
+      }
     }
 
-    final now = DateTime.now();
+    String two(int value) => value.toString().padLeft(2, '0');
+    final lines = events.reversed.map((event) {
+      final day = DateTime.parse(event['created_at'] as String);
+      final said = saidAt[event['source_message_id']];
+      final sameDay =
+          said != null &&
+          said.year == day.year &&
+          said.month == day.month &&
+          said.day == day.day;
+      final clock = sameDay ? ' ${two(said.hour)}:${two(said.minute)}' : '';
+      return '· ${two(day.month)}-${two(day.day)}$clock ${event['value']}';
+    });
+    final intro = L.pick(
+      en: 'Recent events on your timeline (clock times are when they were mentioned, not the current time). If things YOU do keep recurring around similar times, you may infer your own routine and record it with an approximate time. One occurrence is not a routine; if no pattern shows, record nothing:',
+      zhTW:
+          '你時間線上近期的事（鐘點是聊到它的時間，不是現在的時間）。裡面如果有你自己反覆在做、時段也相近的事，可以推測成你的作息，抓個大概時間記下。只出現一次的不算；看不出規律就不要記：',
+      zhCN:
+          '你时间线上近期的事（钟点是聊到它的时间，不是现在的时间）。里面如果有你自己反复在做、时段也相近的事，可以推测成你的作息，抓个大概时间记下。只出现一次的不算；看不出规律就不要记：',
+    );
+    return '$intro\n${lines.join('\n')}';
+  }
+
+  /// 習慣不足三條時持續提供低頻學習機會；不再於第七天永久停止。
+  /// 最多每 72 小時成功送達一次，失敗請求不消耗機會。
+  static Future<DeferredPrompt> setupPrompt(
+    String characterId, {
+    DateTime? at,
+  }) async {
+    final data = await _load(characterId);
+    final activeCount = data.habits.where((habit) => !habit.paused).length;
+    if (activeCount >= 3) return DeferredPrompt.empty();
+
+    final now = at ?? DateTime.now();
+    if (data.lastSetupPromptAt != null &&
+        now.difference(data.lastSetupPromptAt!).inHours < kSetupRetryHours) {
+      return DeferredPrompt.empty();
+    }
+
     final hour = now.hour;
+    final slot = switch (hour) {
+      >= 6 && < 9 => 'breakfast',
+      >= 11 && < 13 => 'lunch',
+      >= 17 && < 19 => 'dinner',
+      >= 22 || < 2 => 'sleep',
+      _ => 'routine',
+    };
+    final date =
+        '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+    final deliveryKey = '$date:$slot';
+    if (data.deliveredSetupKeys.contains(deliveryKey)) {
+      return DeferredPrompt.empty();
+    }
+
+    late final String prompt;
 
     if (L.locale == 'en') {
       if (hour >= 6 && hour < 9) {
-        return '【Bio Clock Setup】Good morning! What time do you usually have breakfast? Record with <clock> if you want.';
+        prompt =
+            '【Bio Clock Setup】Morning time. If your own breakfast/morning routine comes up naturally, record YOUR routine (not the user\'s) silently with <clock>HH:MM activity @keywords</clock>.';
       } else if (hour >= 11 && hour < 13) {
-        return '【Bio Clock Setup】It\'s lunchtime. Hungry? Eating or skipping is fine.';
+        prompt =
+            '【Bio Clock Setup】Lunchtime. If your own midday meal routine comes up naturally, record YOUR routine (not the user\'s) silently with <clock>HH:MM activity @keywords</clock>.';
       } else if (hour >= 17 && hour < 19) {
-        return '【Bio Clock Setup】Around dinner time. Do you usually eat around now?';
+        prompt =
+            '【Bio Clock Setup】Evening mealtime. If your own dinner routine comes up naturally, record YOUR routine (not the user\'s) silently with <clock>HH:MM activity @keywords</clock>.';
       } else if (hour >= 22 || hour < 2) {
-        return '【Bio Clock Setup】Getting late. What time do you usually sleep?';
+        prompt =
+            '【Bio Clock Setup】Late evening. If your own sleep schedule comes up naturally, record YOUR routine (not the user\'s) silently with <clock>HH:MM activity @keywords</clock>.';
+      } else {
+        prompt =
+            '【Bio Clock Setup】If this conversation naturally reveals one of YOUR OWN (the character\'s) stable routines, record it silently with <clock>HH:MM activity @keywords</clock>. Never record the user\'s routine; do not mention the tag.';
       }
-      return '【Bio Clock Setup】If this conversation naturally reveals a stable routine, record it silently with <clock>HH:MM activity @keywords</clock>. Do not mention the tag.';
+    } else if (hour >= 6 && hour < 9) {
+      prompt = L.pick(
+        en: '',
+        zhTW:
+            '【生物鐘構建】早上時段，如果對話中自然帶出你自己的早餐或晨間固定作息，可用 <clock>HH:MM 活動內容 @關鍵詞</clock> 靜默記下（只記角色本人，不記 user）。',
+        zhCN:
+            '【生物钟构建】早上时段，如果对话中自然带出你自己的早餐或晨间固定作息，可用 <clock>HH:MM 活动内容 @关键词</clock> 静默记下（只记角色本人，不记 user）。',
+      );
+    } else if (hour >= 11 && hour < 13) {
+      prompt = L.pick(
+        en: '',
+        zhTW:
+            '【生物鐘構建】中午飯點了，如果自然聊到你自己的午餐固定作息，可用 <clock>HH:MM 活動內容 @關鍵詞</clock> 靜默記下（只記角色本人，不記 user）。',
+        zhCN:
+            '【生物钟构建】中午饭点了，如果自然聊到你自己的午餐固定作息，可用 <clock>HH:MM 活动内容 @关键词</clock> 静默记下（只记角色本人，不记 user）。',
+      );
+    } else if (hour >= 17 && hour < 19) {
+      prompt = L.pick(
+        en: '',
+        zhTW:
+            '【生物鐘構建】快到晚餐時間了，如果自然聊到你自己的晚餐固定作息，可用 <clock>HH:MM 活動內容 @關鍵詞</clock> 靜默記下（只記角色本人，不記 user）。',
+        zhCN:
+            '【生物钟构建】快到晚餐时间了，如果自然聊到你自己的晚餐固定作息，可用 <clock>HH:MM 活动内容 @关键词</clock> 静默记下（只记角色本人，不记 user）。',
+      );
+    } else if ((hour >= 22 || hour < 2) && data.manualSleepMinutes == null) {
+      prompt = L.pick(
+        en: '',
+        zhTW:
+            '【生物鐘構建】夜深了，如果自然聊到你自己的睡覺時間，可用 <clock>HH:MM 活動內容 @關鍵詞</clock> 靜默記下（只記角色本人，不記 user）。',
+        zhCN:
+            '【生物钟构建】夜深了，如果自然聊到你自己的睡觉时间，可用 <clock>HH:MM 活动内容 @关键词</clock> 静默记下（只记角色本人，不记 user）。',
+      );
+    } else {
+      prompt = L.pick(
+        en: '',
+        zhTW:
+            '【生物鐘構建】如果這輪自然出現你自己的固定作息線索，請在回覆末尾用 <clock>HH:MM 活動內容 @關鍵詞</clock> 靜默記錄（只記角色本人，不要記 user 的作息；正文不要說你在記錄）。',
+        zhCN:
+            '【生物钟构建】如果这一轮自然出现你自己的固定作息线索，请在回复末尾用 <clock>HH:MM 活动内容 @关键词</clock> 静默记录（只记角色本人，不要记 user 的作息；正文不要说你在记录）。',
+      );
     }
 
-    if (hour >= 6 && hour < 9) {
-      return L.pick(en: '', zhTW: '【生物鐘構建】早安，平常幾點吃早餐？想記的話用 <clock> 記下來。');
-    } else if (hour >= 11 && hour < 13) {
-      return L.pick(en: '', zhTW: '【生物鐘構建】飯點了，肚子有些餓嗎？吃不吃都行。');
-    } else if (hour >= 17 && hour < 19) {
-      return L.pick(en: '', zhTW: '【生物鐘構建】快到晚餐時間了，平常這時候吃嗎？');
-    } else if (hour >= 22 || hour < 2) {
-      return L.pick(en: '', zhTW: '【生物鐘構建】晚了，記得休息。幾點想睡？');
-    }
-    return L.pick(
-      en: '',
-      zhTW:
-          '【生物鐘構建】如果這輪自然出現固定作息線索，請在回覆末尾用 <clock>HH:MM 活動內容 @關鍵詞</clock> 靜默記錄；正文不要說你在記錄。',
+    final clue = await _timelineClue(characterId, now);
+    return DeferredPrompt(
+      [prompt, _routineEvidenceRule(), if (clue.isNotEmpty) clue].join('\n'),
+      onCommit: () async {
+        final latest = await _load(characterId);
+        if (latest.deliveredSetupKeys.contains(deliveryKey)) return;
+        latest.deliveredSetupKeys.add(deliveryKey);
+        latest.lastSetupPromptAt = now;
+        if (latest.lastInjectAt == null || latest.lastInjectAt!.isBefore(now)) {
+          latest.lastInjectAt = now;
+        }
+        if (latest.deliveredSetupKeys.length > 32) {
+          latest.deliveredSetupKeys.removeRange(
+            0,
+            latest.deliveredSetupKeys.length - 32,
+          );
+        }
+        await _save(characterId, latest);
+      },
     );
   }
 

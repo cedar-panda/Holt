@@ -11,8 +11,8 @@ import 'locale_strings.dart';
 ///
 /// 計數以「角色 + 日期」為 key，跨日自然歸零，不需手動清。
 class XPostSettings {
-  /// X API 目前先關閉入口與模型提示；功能碼保留，日後改 true 即可恢復。
-  static const bool featureEnabled = false;
+  /// X API 功能總旗標。角色仍需在自己的人設卡內完成連接並個別啟用。
+  static const bool featureEnabled = true;
   static const bool showEntry = featureEnabled;
 
   static const int maxDailyLimit = 20;
@@ -108,18 +108,20 @@ class XPostSettings {
     if (!await isEnabled(id)) return '';
     final h = await handle(id);
     final acct = h.isNotEmpty
-        ? L.pick(en: ' (account @$h)', zhTW: '（帳號 @$h）')
+        ? L.pick(en: ' (account @$h)', zhTW: '（帳號 @$h）', zhCN: '（帐号 @$h）')
         : '';
     if (await isUnlimited(id)) {
       return L.pick(
         en: 'You have connected X$acct. You may consider posting when something truly feels worth sharing; there is no daily limit. Do not post every time. Each post is shown to the other person for confirmation before it is sent.',
         zhTW: '你已綁定 X$acct，可在真正值得的時候起念發文，沒有每日上限。不必每次都發；每一則都會先經對方過目確認，才會真的送出。',
+        zhCN: '你已绑定 X$acct，可在真正值得的时候起念发文，没有每日上限。不必每次都发；每一则都会先经对方过目确认，才会真的送出。',
       );
     }
     final rem = await remainingToday(id) ?? 0;
     return L.pick(
       en: 'You have connected X$acct and can post $rem more time(s) today. Post only when it feels worthwhile; every post is shown to the other person for confirmation before it is sent.',
       zhTW: '你已綁定 X$acct，今天還剩 $rem 則可發。不必都發，值得的才起念；每一則都會先經對方過目確認才送出。',
+      zhCN: '你已绑定 X$acct，今天还剩 $rem 则可发。不必都发，值得的才起念；每一则都会先经对方过目确认才送出。',
     );
   }
 }

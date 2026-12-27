@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../memory/database.dart';
 import 'package:uuid/uuid.dart';
 import 'locale_strings.dart';
 import 'scratch_service.dart';
+import 'tool_feature_settings.dart';
+import '../utils/app_directories.dart';
 
 class ShopItem {
   final String id;
@@ -88,7 +89,7 @@ class BackpackItem {
     this.description,
   });
 
-  /// 顯示名：「杯子-昭昭送的」；自己買的無後綴
+  /// 顯示名：「杯子-小禾送的」；自己買的無後綴
   String get displayName =>
       givenBy.isEmpty ? (name ?? '') : '${name ?? ''}-$givenBy送的';
 
@@ -247,17 +248,11 @@ class ShopService {
       '$_pendingGiftPrefix$scopeId';
 
   // ═══ 商店功能開關（默認開；關=不注入工具說明，標籤照樣不觸發）═══
-  static const String _kEnabled = 'shop_enabled';
+  static Future<bool> isEnabled() async =>
+      (await ToolFeatureSettings.load()).shopEnabled;
 
-  static Future<bool> isEnabled() async {
-    final p = await SharedPreferences.getInstance();
-    return p.getBool(_kEnabled) ?? true;
-  }
-
-  static Future<void> setEnabled(bool v) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setBool(_kEnabled, v);
-  }
+  static Future<void> setEnabled(bool v) =>
+      ToolFeatureSettings.setShopEnabled(v);
 
   // ═══ 背包注入（開窗首條，跟隨歷史進緩存前綴）═══
   /// 水位：上次全量注入時背包最大行 id；無新增則只注 starred
@@ -300,6 +295,8 @@ class ShopService {
         en: 'At the end of this reply, use <pack_star>id,id</pack_star> to mark the 3–5 items most important to you. This replaces old marks; later windows will include only these.',
         zhTW:
             '請在本次回覆末尾用 <pack_star>編號,編號</pack_star> 標出對你最重要的 3~5 件（覆蓋舊標記，之後的窗口只會帶上這些）。',
+        zhCN:
+            '请在本次回复末尾用 <pack_star>编号,编号</pack_star> 标出对你最重要的 3~5 件（覆盖旧标记，之后的窗口只会带上这些）。',
       );
       return '$header\n${all.map(line).join('\n')}\n$instruction';
     }
@@ -438,7 +435,7 @@ class ShopService {
     if (imageSourcePath.isNotEmpty) {
       final sourceFile = File(imageSourcePath);
       if (sourceFile.existsSync()) {
-        final docDir = await getApplicationDocumentsDirectory();
+        final docDir = await getAppDocumentsDirectory();
         final shopDir = Directory('${docDir.path}/shop_items');
         if (!shopDir.existsSync()) {
           shopDir.createSync(recursive: true);
@@ -490,7 +487,7 @@ class ShopService {
     if (imageSourcePath != null && imageSourcePath.isNotEmpty) {
       final sourceFile = File(imageSourcePath);
       if (sourceFile.existsSync()) {
-        final docDir = await getApplicationDocumentsDirectory();
+        final docDir = await getAppDocumentsDirectory();
         final shopDir = Directory('${docDir.path}/shop_items');
         if (!shopDir.existsSync()) {
           shopDir.createSync(recursive: true);
@@ -678,10 +675,14 @@ class ShopService {
     PendingGiftReservation reservation,
   ) async {
     var current = reservation;
+    final sourceWalletAccountId =
+        current.sourceOwnerId.startsWith('_user_persona:')
+        ? current.sourceOwnerId
+        : ScratchService.userAccountId;
     if (current.state == 'preparing_shop') {
       final result = await ScratchService.applyWalletOperation(
         operationId: current.walletOperationId,
-        deltas: {ScratchService.userAccountId: -current.price},
+        deltas: {sourceWalletAccountId: -current.price},
       );
       if (result == WalletOperationResult.insufficientFunds) {
         await _removePendingGift(prefs, current.scopeId);
@@ -702,7 +703,7 @@ class ShopService {
     } else if (current.state == 'canceling_shop') {
       await ScratchService.applyWalletOperation(
         operationId: current.resolutionOperationId,
-        deltas: {ScratchService.userAccountId: current.price},
+        deltas: {sourceWalletAccountId: current.price},
       );
       await _removePendingGift(prefs, current.scopeId);
       await ScratchService.completeWalletOperation(current.walletOperationId);
@@ -743,6 +744,7 @@ class ShopService {
     required String scopeId,
     required String targetCharacterId,
     required ShopItem item,
+    String userPersonaId = 'default',
   }) {
     return _giftSerialized(() async {
       final prefs = await SharedPreferences.getInstance();
@@ -753,6 +755,9 @@ class ShopService {
       }
 
       final id = const Uuid().v4();
+      final userAccountId = await ScratchService.prepareUserAccountId(
+        userPersonaId,
+      );
       var reservation = PendingGiftReservation(
         id: id,
         scopeId: scopeId,
@@ -761,7 +766,7 @@ class ShopService {
         itemId: item.id,
         itemName: item.name,
         price: item.price,
-        sourceOwnerId: 'user',
+        sourceOwnerId: userAccountId,
         sourceGivenBy: '',
         state: 'preparing_shop',
         walletOperationId: 'pending_gift_reserve:$id',
@@ -775,7 +780,7 @@ class ShopService {
       await _writePendingGift(prefs, reservation);
       final result = await ScratchService.applyWalletOperation(
         operationId: reservation.walletOperationId,
-        deltas: {ScratchService.userAccountId: -item.price},
+        deltas: {userAccountId: -item.price},
       );
       if (result == WalletOperationResult.insufficientFunds) {
         await _removePendingGift(prefs, scopeId);
@@ -918,6 +923,7 @@ class ShopService {
     String itemId, {
     String targetOwnerId = 'user',
     String givenBy = '', // 買給角色時傳用戶暱稱；買給自己留空
+    String userPersonaId = 'default',
   }) async {
     final db = await DatabaseHelper.database;
     final items = await db.query(
@@ -928,25 +934,29 @@ class ShopService {
     if (items.isEmpty) return {'success': false, 'message': '商品不存在'};
     final item = ShopItem.fromMap(items.first);
 
-    final success = await ScratchService.spendUser(item.price);
+    final success = await ScratchService.spendUser(item.price, userPersonaId);
     if (!success) return {'success': false, 'message': '貝殼餘額不足'};
 
     try {
       await _grantToBackpack(targetOwnerId, itemId, givenBy);
       return {'success': true, 'message': '購買成功'};
     } catch (e) {
-      await ScratchService.earnUser(item.price);
+      await ScratchService.earnUser(item.price, userPersonaId);
       debugPrint('用戶購買失敗，已退款: $e');
       return {'success': false, 'message': '發生錯誤: $e'};
     }
   }
 
   /// 送禮掛起流程用：僅扣款不入包（發送時才 grant，取消時 refund）
-  static Future<bool> purchasePending(ShopItem item) =>
-      ScratchService.spendUser(item.price);
+  static Future<bool> purchasePending(
+    ShopItem item, {
+    String userPersonaId = 'default',
+  }) => ScratchService.spendUser(item.price, userPersonaId);
 
-  static Future<void> refundPending(int price) =>
-      ScratchService.earnUser(price);
+  static Future<void> refundPending(
+    int price, {
+    String userPersonaId = 'default',
+  }) => ScratchService.earnUser(price, userPersonaId);
 
   /// 公開發放入口（掛起送出時：owner=角色id、givenBy=用戶暱稱）
   static Future<void> grantToBackpack(
@@ -988,7 +998,10 @@ class ShopService {
   }
 
   /// 八折回收（僅 user 自己的背包）：移出一件 + 返還 floor(價格×0.8)
-  static Future<int?> sellUserItem(BackpackItem b) async {
+  static Future<int?> sellUserItem(
+    BackpackItem b, {
+    String userPersonaId = 'default',
+  }) async {
     if (b.ownerId != 'user' || b.id == null) return null;
     final db = await DatabaseHelper.database;
     final items = await db.query(
@@ -1000,7 +1013,7 @@ class ShopService {
     final price = items.first['price'] as int? ?? 0;
     final refund = (price * 0.8).floor();
     if (!await removeOne(b.id!)) return null;
-    await ScratchService.earnUser(refund);
+    await ScratchService.earnUser(refund, userPersonaId);
     return refund;
   }
 
@@ -1114,8 +1127,18 @@ class ShopService {
     String? conversationId,
   }) async {
     var processed = text;
-    final db = await DatabaseHelper.database;
     final buyRegex = RegExp(r'<buy\b([^>]*)/?>', caseSensitive: false);
+    final starRegex = RegExp(
+      r'<pack_star>([^<]*)</pack_star>',
+      caseSensitive: false,
+    );
+    if (!await isEnabled()) {
+      return processed
+          .replaceAll(buyRegex, '')
+          .replaceAll(starRegex, '')
+          .trim();
+    }
+    final db = await DatabaseHelper.database;
     final matches = buyRegex.allMatches(processed).toList();
 
     for (final match in matches) {
@@ -1170,10 +1193,6 @@ class ShopService {
     }
 
     // ═══ <pack_star>編號,編號</pack_star>：覆蓋式標記重要物品 ═══
-    final starRegex = RegExp(
-      r'<pack_star>([^<]*)</pack_star>',
-      caseSensitive: false,
-    );
     final starMatch = starRegex.allMatches(processed).toList();
     if (starMatch.isNotEmpty) {
       final ids = starMatch.last

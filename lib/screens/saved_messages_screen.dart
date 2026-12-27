@@ -3,18 +3,30 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import '../theme/app_theme.dart';
 import '../services/locale_strings.dart';
+import '../models/message_extras.dart';
+import '../services/sticker_service.dart';
+import '../widgets/adaptive_sheet.dart';
 import '../widgets/gradient_background.dart';
 import '../memory/database.dart';
+import '../utils/latest_request_gate.dart';
+import '../utils/markdown_headings.dart';
+import '../widgets/sticker_image.dart';
+import '../widgets/themed_notice.dart';
+import '../widgets/voice_strip_bubble.dart';
 
 /// 收藏消息頁面 — 按角色顯示收藏的消息
 class SavedMessagesScreen extends StatefulWidget {
   final String characterId;
   final String characterName;
 
+  /// 打開時先填進搜尋框（心情日曆用日期 yyyy-MM-dd 篩出那一天）。
+  final String initialQuery;
+
   const SavedMessagesScreen({
     super.key,
     this.characterId = 'default',
     this.characterName = '',
+    this.initialQuery = '',
   });
 
   @override
@@ -25,6 +37,7 @@ class _SavedMessagesScreenState extends State<SavedMessagesScreen> {
   List<Map<String, dynamic>> _messages = [];
   bool _isLoading = true;
   final TextEditingController _searchCtrl = TextEditingController();
+  final LatestRequestGate _loadGate = LatestRequestGate();
 
   /// 展開全文的收藏 id（默認折疊，長對話不再撐爆列表）
   final Set<int> _expanded = {};
@@ -32,32 +45,52 @@ class _SavedMessagesScreenState extends State<SavedMessagesScreen> {
   @override
   void initState() {
     super.initState();
+    _searchCtrl.text = widget.initialQuery;
     _load();
   }
 
   @override
   void dispose() {
+    _loadGate.invalidate();
     _searchCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
+    final generation = _loadGate.begin();
+    final characterId = widget.characterId;
+    final query = _searchCtrl.text.trim();
     try {
-      final query = _searchCtrl.text.trim();
       final msgs = query.isEmpty
-          ? await DatabaseHelper.getSavedMessages(
-              characterId: widget.characterId,
-            )
+          ? await DatabaseHelper.getSavedMessages(characterId: characterId)
           : await DatabaseHelper.searchSavedMessages(
               query,
-              characterId: widget.characterId,
+              characterId: characterId,
             );
+      if (!mounted ||
+          characterId != widget.characterId ||
+          query != _searchCtrl.text.trim() ||
+          !_loadGate.isCurrent(generation)) {
+        return;
+      }
       setState(() {
         _messages = msgs;
         _isLoading = false;
       });
     } catch (_) {
-      setState(() => _isLoading = false);
+      if (mounted && _loadGate.isCurrent(generation)) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SavedMessagesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.characterId != widget.characterId) {
+      _expanded.clear();
+      setState(() => _isLoading = true);
+      _load();
     }
   }
 
@@ -109,12 +142,17 @@ class _SavedMessagesScreenState extends State<SavedMessagesScreen> {
                   horizontal: YanciTheme.spacingMd,
                 ),
                 child: Container(
-                  height: 38,
+                  height: 44,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: YanciTheme.isDark
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : Colors.grey.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
+                    color: YanciTheme.glassInputBg.withValues(
+                      alpha: YanciTheme.isDark ? 0.45 : 0.65,
+                    ),
+                    borderRadius: BorderRadius.circular(YanciTheme.radiusPill),
+                    border: Border.all(
+                      color: YanciTheme.glassBorder,
+                      width: 0.7,
+                    ),
                   ),
                   child: TextField(
                     controller: _searchCtrl,
@@ -123,6 +161,7 @@ class _SavedMessagesScreenState extends State<SavedMessagesScreen> {
                       hintText: L.pick(
                         en: 'Search saved… (keyword or date like 7/3)',
                         zhTW: '搜索收藏……（關鍵詞或日期如 7/3）',
+                        zhCN: '搜索收藏……（关键词或日期如 7/3）',
                       ),
                       hintStyle: YanciTheme.bodySmall.copyWith(
                         color: YanciTheme.textSecondary.withValues(alpha: 0.35),
@@ -153,7 +192,7 @@ class _SavedMessagesScreenState extends State<SavedMessagesScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.star_outline_rounded,
+                              Icons.bookmark_border_rounded,
                               size: 48,
                               color: YanciTheme.textSecondary.withValues(
                                 alpha: 0.25,
@@ -190,32 +229,52 @@ class _SavedMessagesScreenState extends State<SavedMessagesScreen> {
   /// 收藏內容渲染 markdown（跟聊天泡泡一致的排版）。
   /// 折疊態改用固定高度裁切——markdown 沒法按行數截，用限高保留「約 6 行」觀感。
   Widget _buildSavedContent(String content, {required bool collapsed}) {
-    final md = MarkdownBody(
-      data: content,
+    MarkdownBody markdown(String text) => MarkdownBody(
+      data: text,
       selectable: false,
       softLineBreak: true,
-      styleSheet: MarkdownStyleSheet(
-        p: YanciTheme.bodyText.copyWith(fontSize: 13, height: 1.5),
-        strong: YanciTheme.bodyText.copyWith(
-          fontSize: 13,
-          height: 1.5,
-          fontWeight: FontWeight.w600,
-        ),
-        em: YanciTheme.bodyText.copyWith(
-          fontSize: 13,
-          height: 1.5,
-          fontStyle: FontStyle.italic,
-        ),
-        listBullet: YanciTheme.bodyText.copyWith(fontSize: 13, height: 1.5),
-        code: TextStyle(
-          fontFamily: 'monospace',
-          fontSize: 12,
-          color: YanciTheme.accent,
-          backgroundColor: YanciTheme.isDark
-              ? Colors.white.withValues(alpha: 0.06)
-              : Colors.black.withValues(alpha: 0.04),
-        ),
-      ),
+      styleSheet:
+          MarkdownStyleSheet(
+            p: YanciTheme.bodyText.copyWith(fontSize: 13, height: 1.5),
+            strong: YanciTheme.bodyText.copyWith(
+              fontSize: 13,
+              height: 1.5,
+              fontWeight: FontWeight.w600,
+            ),
+            em: YanciTheme.bodyText.copyWith(
+              fontSize: 13,
+              height: 1.5,
+              fontStyle: FontStyle.italic,
+            ),
+            listBullet: YanciTheme.bodyText.copyWith(fontSize: 13, height: 1.5),
+            code: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 12,
+              color: YanciTheme.accent,
+              backgroundColor: YanciTheme.isDark
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : Colors.black.withValues(alpha: 0.04),
+            ),
+          ).withCappedHeadings(
+            YanciTheme.bodyText.copyWith(fontSize: 13, height: 1.5),
+          ),
+    );
+    final segments = StickerService.parseResponse(
+      VoiceStripParser.readable(MessageStamp.strip(content)),
+    );
+    final md = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final segment in segments)
+          if (segment is StickerSegment)
+            StickerImage(
+              stickerId: segment.stickerId,
+              characterId: widget.characterId,
+            )
+          else if (segment is TextSegment && segment.text.trim().isNotEmpty)
+            markdown(segment.text.trim()),
+      ],
     );
     if (!collapsed) return md;
     // 固定高度 + 裁切上緣；OverflowBox 允許子超高，不觸發溢出警告。
@@ -264,42 +323,14 @@ class _SavedMessagesScreenState extends State<SavedMessagesScreen> {
       // 防誤刪：長卡片滾動時很容易誤觸水平滑動，刪除前必須確認
       confirmDismiss: (_) async {
         HapticFeedback.mediumImpact();
-        return await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(YanciTheme.radiusMd),
-                ),
-                backgroundColor: YanciTheme.isDark
-                    ? const Color(0xFF1E1E2E)
-                    : Colors.white,
-                title: Text(
-                  L.pick(en: 'Remove from saved?', zhTW: '取消收藏？'),
-                  style: TextStyle(
-                    color: YanciTheme.textPrimary,
-                    fontSize: 16,
-                    fontFamily: YanciTheme.fontFamily,
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, false),
-                    child: Text(
-                      L.pick(en: 'Keep', zhTW: '留著'),
-                      style: TextStyle(color: YanciTheme.textSecondary),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: Text(
-                      L.pick(en: 'Remove', zhTW: '取消收藏'),
-                      style: TextStyle(color: YanciTheme.accent),
-                    ),
-                  ),
-                ],
-              ),
-            ) ??
-            false;
+        return showAdaptiveConfirm(
+          context: context,
+          colors: AdaptiveSheetColors(null),
+          preset: null,
+          title: L.pick(en: 'Remove from saved?', zhTW: '取消收藏？', zhCN: '取消收藏？'),
+          cancelLabel: L.pick(en: 'Keep', zhTW: '留著', zhCN: '留着'),
+          confirmLabel: L.pick(en: 'Remove', zhTW: '取消收藏', zhCN: '取消收藏'),
+        );
       },
       onDismissed: (_) => _delete(id),
       child: Container(
@@ -334,8 +365,8 @@ class _SavedMessagesScreenState extends State<SavedMessagesScreen> {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     isExpanded
-                        ? (L.pick(en: 'Collapse', zhTW: '收起'))
-                        : (L.pick(en: 'Show more', zhTW: '展開全文')),
+                        ? L.pick(en: 'Collapse', zhTW: '收起', zhCN: '收起')
+                        : L.pick(en: 'Show more', zhTW: '展開全文', zhCN: '展开全文'),
                     style: TextStyle(
                       fontSize: 11,
                       color: YanciTheme.accent.withValues(alpha: 0.8),
@@ -358,22 +389,7 @@ class _SavedMessagesScreenState extends State<SavedMessagesScreen> {
                   onTap: () {
                     HapticFeedback.lightImpact();
                     Clipboard.setData(ClipboardData(text: content));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(L.get('chat_copied')),
-                        backgroundColor: YanciTheme.accent,
-                        behavior: SnackBarBehavior.floating,
-                        duration: const Duration(milliseconds: 800),
-                        margin: const EdgeInsets.only(
-                          bottom: 80,
-                          left: 16,
-                          right: 16,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                    );
+                    showThemedPillNotice(context, L.get('chat_copied'));
                   },
                   child: Icon(
                     Icons.copy_rounded,

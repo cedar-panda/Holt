@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import 'tool_feature_settings.dart';
 
 /// 刮刮樂服務 — 獎池、幣值管理、刮刮樂數據持久化。
 ///
@@ -11,16 +12,25 @@ import 'package:uuid/uuid.dart';
 /// 更新可重入、可從中途寫入恢復，不改變現有備份格式或初始餘額語義。
 class ScratchService {
   static const int defaultCoins = 800;
+  static const int defaultUserPersonaCoins = 1000;
   static const int ticketCost = 30;
+
+  /// Legacy shared user wallet. Kept only for migration and old pending data.
   static const String userAccountId = '_user';
+  static const String _userPersonaAccountPrefix = '_user_persona:';
 
   static const String _walletJournalKey = 'scratch_wallet_journal_v1';
   static const String _userCoinKey = 'scratch_coins__user';
+  static const String _userWalletMigrationOwnerKey =
+      'scratch_user_wallet_migration_owner_v2';
   static const int _dailyGrant = 30;
   static const String _replayLabel = '再來一張';
 
   static final StreamController<int> _userCoinsChanged =
       StreamController<int>.broadcast();
+  static final StreamController<UserPersonaCoinsChanged>
+  _userPersonaCoinsChanged =
+      StreamController<UserPersonaCoinsChanged>.broadcast();
   static final StreamController<CharacterCoinsChanged> _characterCoinsChanged =
       StreamController<CharacterCoinsChanged>.broadcast();
   static final _rng = Random();
@@ -31,6 +41,8 @@ class ScratchService {
   static Future<void> _serialTail = Future<void>.value();
 
   static Stream<int> get userCoinsChanged => _userCoinsChanged.stream;
+  static Stream<UserPersonaCoinsChanged> get userPersonaCoinsChanged =>
+      _userPersonaCoinsChanged.stream;
   static Stream<CharacterCoinsChanged> get characterCoinsChanged =>
       _characterCoinsChanged.stream;
 
@@ -46,6 +58,16 @@ class ScratchService {
     }
   }
 
+  static String userAccountIdForPersona(String userPersonaId) {
+    final id = userPersonaId.trim().isEmpty ? 'default' : userPersonaId.trim();
+    return '$_userPersonaAccountPrefix$id';
+  }
+
+  static String? personaIdFromAccountId(String accountId) =>
+      accountId.startsWith(_userPersonaAccountPrefix)
+      ? accountId.substring(_userPersonaAccountPrefix.length)
+      : null;
+
   static String _coinKey(String accountId) =>
       accountId == userAccountId ? _userCoinKey : 'scratch_coins_$accountId';
 
@@ -58,13 +80,60 @@ class ScratchService {
     int value,
   ) async {
     await prefs.setInt(_coinKey(accountId), value);
-    if (accountId == userAccountId) {
+    final userPersonaId = personaIdFromAccountId(accountId);
+    if (userPersonaId != null) {
+      _userPersonaCoinsChanged.add(
+        UserPersonaCoinsChanged(userPersonaId: userPersonaId, coins: value),
+      );
+    } else if (accountId == userAccountId) {
       _userCoinsChanged.add(value);
     } else {
       _characterCoinsChanged.add(
         CharacterCoinsChanged(characterId: accountId, coins: value),
       );
     }
+  }
+
+  static Future<String> _prepareUserAccountLocked(
+    SharedPreferences prefs,
+    String userPersonaId,
+  ) async {
+    await _recoverWalletLocked(prefs);
+    final accountId = userAccountIdForPersona(userPersonaId);
+    final scopedKey = _coinKey(accountId);
+    if (prefs.containsKey(scopedKey)) return accountId;
+
+    final migrationOwner = prefs.getString(_userWalletMigrationOwnerKey);
+    if (migrationOwner == null || migrationOwner.isEmpty) {
+      final initialBalance = prefs.containsKey(_userCoinKey)
+          ? _readBalance(prefs, userAccountId)
+          : defaultUserPersonaCoins;
+      await prefs.setInt(scopedKey, initialBalance);
+      final legacyDailyMarker = prefs.getString('scratch_daily_grant_user');
+      if (legacyDailyMarker != null) {
+        await prefs.setString(
+          'scratch_daily_grant_user_persona:${personaIdFromAccountId(accountId)}',
+          legacyDailyMarker,
+        );
+      }
+      await prefs.setString(
+        _userWalletMigrationOwnerKey,
+        personaIdFromAccountId(accountId)!,
+      );
+      return accountId;
+    }
+
+    await prefs.setInt(scopedKey, defaultUserPersonaCoins);
+    return accountId;
+  }
+
+  /// Resolves a persona wallet and migrates the former shared user balance
+  /// exactly once. Call before putting the returned id in a wallet operation.
+  static Future<String> prepareUserAccountId(String userPersonaId) {
+    return _serialized(() async {
+      final prefs = await SharedPreferences.getInstance();
+      return _prepareUserAccountLocked(prefs, userPersonaId);
+    });
   }
 
   static Map<String, dynamic> _readJournal(SharedPreferences prefs) {
@@ -207,16 +276,25 @@ class ScratchService {
   // TODO: 每日自動發放 — 遊戲系統上線後刪除
   // ══════════════════════════════════════════════
 
-  static Future<void> checkDailyGrant({required List<String> characterIds}) {
+  static Future<void> checkDailyGrant({
+    required List<String> characterIds,
+    List<String> userPersonaIds = const <String>['default'],
+  }) {
     return _serialized(() async {
+      if (!(await ToolFeatureSettings.load()).shellEconomyEnabled) return;
       final prefs = await SharedPreferences.getInstance();
       final today = DateTime.now().toIso8601String().substring(0, 10);
-      final entities = <String>[userAccountId, ...characterIds.toSet()];
+      final userAccounts = <String>[];
+      for (final personaId in userPersonaIds.toSet()) {
+        userAccounts.add(await _prepareUserAccountLocked(prefs, personaId));
+      }
+      final entities = <String>[...userAccounts, ...characterIds.toSet()];
 
       for (final accountId in entities) {
-        final markerKey = accountId == userAccountId
-            ? 'scratch_daily_grant_user'
-            : 'scratch_daily_grant_$accountId';
+        final personaId = personaIdFromAccountId(accountId);
+        final markerKey = personaId == null
+            ? 'scratch_daily_grant_$accountId'
+            : 'scratch_daily_grant_user_persona:$personaId';
         if (prefs.getString(markerKey) == today) continue;
 
         final operationId = 'daily_grant:$today:$accountId';
@@ -305,13 +383,34 @@ class ScratchService {
     await completeWalletOperation(operationId);
   }
 
-  static Future<int> getUserCoins() => getCoins(userAccountId);
+  static Future<int> getUserCoins([String userPersonaId = 'default']) async {
+    final accountId = await prepareUserAccountId(userPersonaId);
+    return getCoins(accountId);
+  }
 
-  static Future<void> setUserCoins(int value) => setCoins(userAccountId, value);
+  static Future<void> setUserCoins(
+    int value, [
+    String userPersonaId = 'default',
+  ]) async {
+    final accountId = await prepareUserAccountId(userPersonaId);
+    await setCoins(accountId, value);
+  }
 
-  static Future<bool> spendUser(int amount) => spend(userAccountId, amount);
+  static Future<bool> spendUser(
+    int amount, [
+    String userPersonaId = 'default',
+  ]) async {
+    final accountId = await prepareUserAccountId(userPersonaId);
+    return spend(accountId, amount);
+  }
 
-  static Future<void> earnUser(int amount) => earn(userAccountId, amount);
+  static Future<void> earnUser(
+    int amount, [
+    String userPersonaId = 'default',
+  ]) async {
+    final accountId = await prepareUserAccountId(userPersonaId);
+    await earn(accountId, amount);
+  }
 
   // ═══ 刮刮樂數據持久化（按 messageId）═══
 
@@ -349,6 +448,7 @@ class ScratchService {
   static Future<ScratchClaimResult> claimScratch(
     String messageId, {
     required String characterId,
+    String fallbackUserPersonaId = 'default',
   }) {
     return _serialized(() async {
       final prefs = await SharedPreferences.getInstance();
@@ -369,7 +469,14 @@ class ScratchService {
         0,
         (sum, prize) => sum + prize.coins,
       );
-      final recipient = data.who == 'user' ? userAccountId : characterId;
+      final recipient = data.who == 'user'
+          ? await _prepareUserAccountLocked(
+              prefs,
+              data.userPersonaId.trim().isEmpty
+                  ? fallbackUserPersonaId
+                  : data.userPersonaId,
+            )
+          : characterId;
       await _applyWalletOperationLocked(
         prefs,
         operationId: operationId,
@@ -427,17 +534,29 @@ class CharacterCoinsChanged {
   const CharacterCoinsChanged({required this.characterId, required this.coins});
 }
 
+class UserPersonaCoinsChanged {
+  final String userPersonaId;
+  final int coins;
+
+  const UserPersonaCoinsChanged({
+    required this.userPersonaId,
+    required this.coins,
+  });
+}
+
 class ScratchData {
   final int cost;
   final String who;
   final List<ScratchResult> prizes;
   final bool scratched;
+  final String userPersonaId;
 
   const ScratchData({
     required this.cost,
     required this.who,
     required this.prizes,
     required this.scratched,
+    this.userPersonaId = '',
   });
 
   ScratchData copyWith({bool? scratched}) => ScratchData(
@@ -445,6 +564,7 @@ class ScratchData {
     who: who,
     prizes: prizes,
     scratched: scratched ?? this.scratched,
+    userPersonaId: userPersonaId,
   );
 
   Map<String, dynamic> toJson() => {
@@ -452,6 +572,7 @@ class ScratchData {
     'who': who,
     'prizes': prizes.map((p) => {'label': p.label, 'coins': p.coins}).toList(),
     'scratched': scratched,
+    'user_persona_id': userPersonaId,
   };
 
   factory ScratchData.fromJson(Map<String, dynamic> json) {
@@ -478,6 +599,7 @@ class ScratchData {
       who: json['who'] as String,
       prizes: parsedPrizes,
       scratched: json['scratched'] as bool,
+      userPersonaId: json['user_persona_id'] as String? ?? '',
     );
   }
 }

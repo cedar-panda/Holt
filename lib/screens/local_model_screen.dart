@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import '../services/local_model_service.dart';
@@ -6,6 +7,7 @@ import '../services/locale_strings.dart';
 import '../services/settings/api_settings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/gradient_background.dart';
+import '../theme/holt_page_transitions.dart';
 
 /// 本地模型管理頁面
 class LocalModelScreen extends StatefulWidget {
@@ -438,7 +440,7 @@ class _LocalModelScreenState extends State<LocalModelScreen> {
   }
 
   Future<void> _handleDelete(LocalModelInfo model) async {
-    final confirm = await showDialog<bool>(
+    final confirm = await showHoltDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(L.pick(en: 'Delete model?', zhTW: '刪除模型？')),
@@ -527,28 +529,43 @@ class _LocalModelScreenState extends State<LocalModelScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildLocalApiCard(),
-                      const SizedBox(height: 12),
-                      _buildDeviceInfoCard(),
-                      const SizedBox(height: 12),
-                      _buildExternalModelCard(),
-                      const SizedBox(height: 20),
+                      if (!Platform.isIOS) ...<Widget>[
+                        const SizedBox(height: 12),
+                        _buildDeviceInfoCard(),
+                        const SizedBox(height: 12),
+                        _buildExternalModelCard(),
+                        const SizedBox(height: 20),
 
-                      if (_recommended != null) ...[
+                        if (_recommended != null) ...[
+                          Text(
+                            L.pick(
+                              en: 'Recommended for your device:',
+                              zhTW: '根據你的設備推薦：',
+                            ),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: YanciTheme.textSecondary,
+                              fontFamily: YanciTheme.fontFamily,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+
+                        ..._models.map(_buildModelCard),
+                      ] else ...<Widget>[
+                        const SizedBox(height: 12),
                         Text(
                           L.pick(
-                            en: 'Recommended for your device:',
-                            zhTW: '根據你的設備推薦：',
+                            en: 'On-device model files are not supported on iOS. You can still connect to a Local API on your computer or local network above.',
+                            zhTW: 'iOS 不支援直接載入本機模型檔；仍可使用上方的本地 API，連接電腦或局域網服務。',
+                            zhCN: 'iOS 不支持直接加载本机模型文件；仍可使用上方的本地 API，连接电脑或局域网服务。',
                           ),
                           style: TextStyle(
-                            fontSize: 13,
                             color: YanciTheme.textSecondary,
-                            fontFamily: YanciTheme.fontFamily,
+                            height: 1.45,
                           ),
                         ),
-                        const SizedBox(height: 8),
                       ],
-
-                      ..._models.map(_buildModelCard),
                     ],
                   ),
                 ),

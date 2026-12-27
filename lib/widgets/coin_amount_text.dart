@@ -3,34 +3,39 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 class CoinAmountText extends StatelessWidget {
-  const CoinAmountText(this.amount, {super.key});
+  const CoinAmountText(this.amount, {super.key, this.color});
 
   final int amount;
 
+  /// null＝主題重點色。
+  final Color? color;
+
+  static const Duration rollDuration = Duration(milliseconds: 450);
+
   @override
   Widget build(BuildContext context) {
-    final text = amount.toString();
-    final style = TextStyle(
-      fontSize: 15,
-      fontFamily: YanciTheme.fontFamily,
-      fontWeight: FontWeight.w500,
-      color: const Color(0xFFF2C96D),
-      fontFeatures: const [
-        FontFeature.liningFigures(),
-        FontFeature.tabularFigures(),
-      ],
-    );
+    // 跟主題 accent 走，和貝殼圖示一致；數字用襯線展示字。
+    final style = YanciTheme.numeralSerif.copyWith(color: color);
 
     return Semantics(
-      label: text,
+      label: amount.toString(),
       child: ExcludeSemantics(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            for (final char in text.split('')) Text(char, style: style),
-          ],
+        // 數字變動時滾過去；首次出現不滾（begin 為 null 時從 end 起算）。
+        child: TweenAnimationBuilder<int>(
+          tween: IntTween(end: amount),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : rollDuration,
+          curve: Curves.easeOutCubic,
+          builder: (context, value, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              for (final char in value.toString().split(''))
+                Text(char, style: style),
+            ],
+          ),
         ),
       ),
     );
