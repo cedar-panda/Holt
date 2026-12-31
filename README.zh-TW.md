@@ -11,7 +11,7 @@
 
 <div align="center">
 
-**🔞 僅限 18 歲以上使用 · Holt 的 Android 與 iOS 版本僅供年滿 18 歲者使用，使用前須在本機確認年齡資格、同意[使用條款](assets/legal/terms.zh-TW.txt)及閱讀確認[免責聲明](assets/legal/disclaimer.zh-TW.txt)。**
+**🔞 僅限 18 歲以上使用 · Holt 僅供年滿 18 歲者使用，使用前須在本機確認年齡資格、同意[使用條款](assets/legal/terms.zh-TW.txt)及閱讀確認[免責聲明](assets/legal/disclaimer.zh-TW.txt)。**
 
 [English](README.md) · **繁體中文** · [简体中文](README.zh-CN.md) · [隱私說明](PRIVACY.zh-TW.md) · [安全政策](SECURITY.md) · [第三方授權聲明](THIRD_PARTY_NOTICES.md)
 

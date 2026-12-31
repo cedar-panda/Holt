@@ -11,7 +11,7 @@
 
 <div align="center">
 
-**🔞 18+ Only · Holt's Android and iOS builds are intended for users aged 18 and above and require local age eligibility confirmation, agreement to the [Terms of use](assets/legal/terms.en.txt), and acknowledgment of the [Disclaimer](assets/legal/disclaimer.en.txt) before use.**
+**🔞 18+ Only · Holt is intended for users aged 18 and above and requires local age eligibility confirmation, agreement to the [Terms of use](assets/legal/terms.en.txt), and acknowledgment of the [Disclaimer](assets/legal/disclaimer.en.txt) before use.**
 
 **English** · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Privacy Notes](PRIVACY.md) · [Security Policy](SECURITY.md) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
 
