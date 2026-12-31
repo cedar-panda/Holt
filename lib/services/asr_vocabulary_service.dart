@@ -2,13 +2,13 @@ import 'package:lpinyin/lpinyin.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 通話「常用詞彙」：語音辨識出來的字，讀音跟常用詞彙相同或相近時，
-/// 換成常用詞彙（例：「遲遲」「詞詞」→「辭辭」）。
+/// 換成常用詞彙（例：「洛米」「諾米」→「糯米」）。
 ///
 /// - 每個角色各存一份（SharedPreferences）；角色名字自動算進來，不用手動加。
 /// - 只比對中日韓字 2–8 字的詞；單字太容易誤傷，不收。
 /// - 讀音用「模糊拼音」：平翹舌（z/zh、c/ch、s/sh）、n/l、前後鼻音
-///   （an/ang、en/eng、in/ing）視為相同；聲調要一樣（不然「次次」「此次」
-///   也會被換成「辭辭」）。
+///   （an/ang、en/eng、in/ing）視為相同；聲調要一樣（不然「糯蜜」「諾蜜」
+///   也會被換成「糯米」）。
 /// - 校正發生在辨識結果之後，系統辨識和本地模型兩條路都吃得到。
 abstract final class AsrVocabularyService {
   static const int minTermLength = 2;

@@ -3417,7 +3417,7 @@ class _CallScreenState extends State<CallScreen>
             onChanged: (v) => draft = v,
             maxLength: AsrVocabularyService.maxTermLength,
             decoration: InputDecoration(
-              hintText: L.pick(en: 'e.g. 辭辭', zhTW: '例如：辭辭', zhCN: '例如：辞辞'),
+              hintText: L.pick(en: 'e.g. 糯米', zhTW: '例如：糯米', zhCN: '例如：糯米'),
             ),
             onSubmitted: (v) => Navigator.of(dialogContext).pop(v),
           ),
