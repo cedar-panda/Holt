@@ -63,7 +63,7 @@ dependencies:
   background_downloader: ^9.5.4
   speech_to_text: ^7.4.0
   # 通話中文輸入：本機 Sherpa-ONNX 流式 ASR
-  sherpa_onnx: ^1.13.5
+  sherpa_onnx: ^2.0.4
   record: ^6.2.1
   flutter_secure_storage: ^10.3.1
   image: ^4.9.1
