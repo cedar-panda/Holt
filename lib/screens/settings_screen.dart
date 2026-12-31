@@ -7,6 +7,7 @@ import '../services/legal_document.dart';
 import '../services/feature_hint_service.dart';
 import '../services/settings_manager.dart';
 import '../services/settings/guide_settings.dart';
+import '../widgets/bundled_document_dialog.dart';
 import '../widgets/themed_notice.dart';
 import 'storage_screen.dart';
 import '../widgets/font_settings_card.dart';
@@ -15,7 +16,6 @@ import '../widgets/settings_page_scaffold.dart';
 import '../widgets/help_switch_tile.dart';
 import '../widgets/sidebar/sidebar_feature_settings.dart';
 import '../widgets/yanci_sprite_overlay.dart';
-import '../widgets/selection_handles.dart';
 import '../theme/holt_page_transitions.dart';
 
 /// 側邊欄「App 設定」的四頁。
@@ -102,34 +102,6 @@ class _SettingsSectionBodyState extends State<SettingsSectionBody> {
         r'^version:\s*([^\s+]+)',
         multiLine: true,
       ).firstMatch(pubspec)?.group(1),
-    );
-  }
-
-  Future<void> _showBundledDocument(String asset, String title) async {
-    final text = await rootBundle.loadString(asset);
-    if (!mounted) return;
-    await showHoltDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: YanciTheme.surfacePanel,
-        title: Text(title, style: YanciTheme.headingMedium),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: SelectableText(
-              text,
-              style: YanciTheme.bodySmall,
-              selectionControls: steadySelectionControls,
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(L.pick(en: 'Close', zhTW: '關閉')),
-          ),
-        ],
-      ),
     );
   }
 
@@ -374,7 +346,11 @@ class _SettingsSectionBodyState extends State<SettingsSectionBody> {
           _legalRow(
             icon: Icons.description_outlined,
             label: document.title,
-            onTap: () => _showBundledDocument(document.asset, document.title),
+            onTap: () => showBundledDocument(
+              context,
+              asset: document.asset,
+              title: document.title,
+            ),
           ),
           const SettingsDivider(indent: 0),
         ],
@@ -387,22 +363,20 @@ class _SettingsSectionBodyState extends State<SettingsSectionBody> {
         _legalRow(
           icon: Icons.fact_check_outlined,
           label: L.pick(en: 'Third-party notices', zhTW: '第三方聲明'),
-          onTap: () => _showBundledDocument(
-            'THIRD_PARTY_NOTICES.md',
-            L.pick(en: 'Third-party notices', zhTW: '第三方聲明'),
+          onTap: () => showBundledDocument(
+            context,
+            asset: 'THIRD_PARTY_NOTICES.md',
+            title: L.pick(en: 'Third-party notices', zhTW: '第三方聲明'),
           ),
         ),
         const SettingsDivider(indent: 0),
         _legalRow(
           icon: Icons.privacy_tip_outlined,
-          label: L.pick(en: 'Privacy', zhTW: '隱私說明'),
-          onTap: () => _showBundledDocument(
-            L.pick(
-              en: 'PRIVACY.md',
-              zhTW: 'PRIVACY.zh-TW.md',
-              zhCN: 'PRIVACY.zh-CN.md',
-            ),
-            L.pick(en: 'Privacy', zhTW: '隱私說明'),
+          label: PrivacyNotes.title,
+          onTap: () => showBundledDocument(
+            context,
+            asset: PrivacyNotes.asset,
+            title: PrivacyNotes.title,
           ),
         ),
       ]),

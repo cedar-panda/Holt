@@ -11,6 +11,7 @@ import '../services/locale_strings.dart';
 import '../services/settings/user_settings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/adaptive_sheet.dart';
+import '../widgets/bundled_document_dialog.dart';
 import '../widgets/scroll_edge_fade.dart';
 import '../widgets/themed_notice.dart';
 import 'home_screen.dart' show exportHoltBackup;
@@ -442,6 +443,21 @@ class _AgeEligibilityScreenState extends State<AgeEligibilityScreen> {
           style: YanciTheme.bodyText,
         ),
       ],
+      const SizedBox(height: 8),
+      Text(
+        _returningUser
+            ? L.pick(
+                en: 'Next, let’s look at our new little agreements ^^',
+                zhTW: '接下來我們來看看新的小約定^^',
+                zhCN: '接下来我们来看看新的小约定^^',
+              )
+            : L.pick(
+                en: 'Next, please have a look at a few little agreements of ours.',
+                zhTW: '接下來有些我們的小約定還麻煩你看看',
+                zhCN: '接下来有些我们的小约定还麻烦你看看',
+              ),
+        style: YanciTheme.bodyText,
+      ),
       const SizedBox(height: 16),
       _ageWheel(),
     ],
@@ -449,9 +465,9 @@ class _AgeEligibilityScreenState extends State<AgeEligibilityScreen> {
       const SizedBox(height: 24),
       Text(
         L.pick(
-          en: 'The two documents below are a little long, but they concern you. Read to the end to confirm.',
-          zhTW: '下面兩份文件有點長，但跟你有關。看到底，就能勾選確認。',
-          zhCN: '下面两份文件有点长，但跟你有关。看到底，就能勾选确认。',
+          en: 'Read to the end to tick the boxes.',
+          zhTW: '看到底，就能勾選確認。',
+          zhCN: '看到底，就能勾选确认。',
         ),
         style: YanciTheme.bodyText,
       ),
@@ -464,7 +480,19 @@ class _AgeEligibilityScreenState extends State<AgeEligibilityScreen> {
           const SizedBox(height: 12),
           Text(_documents![i], style: YanciTheme.bodyText),
         ],
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
+        TextButton(
+          key: const ValueKey('privacy-notes-link'),
+          onPressed: () => showBundledDocument(
+            context,
+            asset: PrivacyNotes.asset,
+            title: PrivacyNotes.title,
+          ),
+          child: Text(
+            L.pick(en: 'View Privacy notes', zhTW: '查看《隱私說明》', zhCN: '查看《隐私说明》'),
+          ),
+        ),
+        const SizedBox(height: 16),
         CheckboxListTile(
           key: const ValueKey('legal-terms-checkbox'),
           contentPadding: EdgeInsets.zero,

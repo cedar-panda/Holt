@@ -110,6 +110,26 @@ void main() {
     }
   });
 
+  testWidgets('privacy notes can be read before accepting', (tester) async {
+    await UserSettings.confirmAge(18);
+    await tester.runAsync(() async {
+      await rootBundle.loadString(PrivacyNotes.asset);
+      await Future.wait(LegalDocument.values.map((doc) => doc.load()));
+    });
+    await tester.pumpWidget(const MaterialApp(home: AgeEligibilityScreen()));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    final link = find.byKey(const ValueKey('privacy-notes-link'));
+    await tester.ensureVisible(link);
+    await tester.pumpAndSettle();
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Holt privacy notes'), findsOneWidget);
+    expect(await UserSettings.canUseHolt(), isFalse);
+  });
+
   testWidgets('existing installs require age confirmation before home', (
     tester,
   ) async {
