@@ -400,9 +400,9 @@ class _AgeEligibilityScreenState extends State<AgeEligibilityScreen> {
       _eligibility == AgeEligibility.adult
           ? L.pick(en: 'Confirm eligibility', zhTW: '使用資格確認', zhCN: '使用资格确认')
           : L.pick(
-              en: 'One question before you come in',
-              zhTW: '進門前，先問你一件事',
-              zhCN: '进门前，先问你一件事',
+              en: 'Hello! So glad you came to try Holt!',
+              zhTW: '你好！很高興你來嘗試 Holt！',
+              zhCN: '你好！很高兴你来尝试 Holt！',
             ),
       style: YanciTheme.headingMedium,
     ),
@@ -419,9 +419,9 @@ class _AgeEligibilityScreenState extends State<AgeEligibilityScreen> {
     else ...[
       Text(
         L.pick(
-          en: 'Holt is a home for adults, so please select your actual age. Your age is not saved, only whether you may come in, and only on this device.',
-          zhTW: 'Holt 是給成年人住的地方，請選擇你的實際年齡。我們不會記下你幾歲，只在這台裝置上留下能不能進門的結果。',
-          zhCN: 'Holt 是给成年人住的地方，请选择你的实际年龄。我们不会记下你几岁，只在这台设备上留下能不能进门的结果。',
+          en: 'Before we start, please fill in your age~\nHolt does not record your age. It is currently for adults only ( *｀ω´)',
+          zhTW: '在這之前需要補充一下你的年齡～\nHolt 不會記錄你的年齡，當前只為成年人提供服務 ( *｀ω´)',
+          zhCN: '在这之前需要补充一下你的年龄～\nHolt 不会记录你的年龄，当前只为成年人提供服务 ( *｀ω´)',
         ),
         style: YanciTheme.bodyText,
       ),
@@ -429,9 +429,9 @@ class _AgeEligibilityScreenState extends State<AgeEligibilityScreen> {
         const SizedBox(height: 8),
         Text(
           L.pick(
-            en: 'Your characters and memories are still here.',
-            zhTW: '你的角色和記憶都還在。',
-            zhCN: '你的角色和记忆都还在。',
+            en: 'Your companions and memories are all still here!',
+            zhTW: '你的夥伴和記憶都還在！',
+            zhCN: '你的伙伴和记忆都还在！',
           ),
           style: YanciTheme.bodyText,
         ),
