@@ -80,6 +80,33 @@ void main() {
     );
   });
 
+  test('anticipation stays readable until it fades', () async {
+    final now = DateTime.now();
+    for (final value in <double>[25, 40]) {
+      await db.insert(
+        'emotion_points',
+        point(
+          '期待感',
+          value,
+          time: now.subtract(const Duration(hours: 30)),
+        ).toMap(),
+      );
+    }
+    await db.insert(
+      'emotion_points',
+      point('戲謔', 33, time: now.subtract(const Duration(hours: 30))).toMap(),
+    );
+    for (var i = 0; i < 7; i++) {
+      await db.insert('emotion_points', point('愜意', 20, time: now).toMap());
+    }
+
+    final prompt = await EmotionCoordinates.statePrompt('character');
+
+    expect(prompt, contains('Anticipation 40'));
+    expect(prompt, isNot(contains('Anticipation 25')));
+    expect(prompt, isNot(contains('Banter 33')));
+  });
+
   test(
     'legacy desire rows are archived and model actions cannot reactivate them',
     () async {

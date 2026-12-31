@@ -1592,9 +1592,17 @@ class EmotionCoordinates {
     final cutoff = DateTime.now().subtract(
       const Duration(hours: kChaosWindowHours),
     );
-    final recent = points
+    final shown = points
         .where((p) => p.createdAt.isAfter(cutoff))
         .take(6)
+        .toList();
+    // 期待感要 48h 才散，超出近期窗口或被擠掉時補上最強的一筆，散掉前都讀得到。
+    if (!shown.any((p) => p.type == '期待感')) {
+      final pending = points.where((p) => p.type == '期待感').toList()
+        ..sort((a, b) => b.concentration.compareTo(a.concentration));
+      shown.addAll(pending.take(1));
+    }
+    final recent = shown
         .map((p) => '${displayDimension(p.type)} ${p.concentration.round()}')
         .toList();
     if (recent.isNotEmpty) {

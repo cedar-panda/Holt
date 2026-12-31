@@ -24,7 +24,7 @@
 
 ## 誰讀取、怎麼注入（檔案：函式；注入 prompt 的哪一層）
 
-- `lib/memory/emotion_coordinates.dart`：`EmotionCoordinates.statePrompt` 讀 active 點、五維 bars、24 小時波動與 grudge，輸出行為參照。
+- `lib/memory/emotion_coordinates.dart`：`EmotionCoordinates.statePrompt` 讀 active 點、五維 bars、24 小時波動與 grudge，輸出行為參照。期待感例外：24 小時內的前 6 筆沒有它時，補列最強的一筆，散掉前角色都讀得到。
 - `lib/screens/chat_screen_generation.dart`：`_ChatScreenState._sendMessageLocked`（文字／圖片共用同一路徑） 把狀態 prompt 放進 `dynamicParts`。
 - Prompt 層：當前情緒狀態在 `liveStatePart`；`EmotionCoordinates.abilityPrompt` 的固定動作規則在 `staticPart`。
 - `lib/widgets/emotion_panel.dart`：`_EmotionPanelState._load` 讀 `EmotionCoordinates.bars` 顯示 UI。
