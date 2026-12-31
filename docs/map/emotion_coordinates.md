@@ -17,7 +17,6 @@
 - `lib/memory/emotion_coordinates.dart`：`EmotionCoordinates.processReply` 解析情緒 record／resolve 動作並剝離私有協議。
 - `lib/memory/emotion_coordinates.dart`：`EmotionCoordinates.addPoint` 對六小時內同維度 active 點合併，並套用維度上限與交叉影響。新打點限五個固定維度；期待感採用原本的濃度上限 80（負面均值 >50 時上限 50）、每分鐘 100/90 線性衰減、消解時剩 20%。
 - `lib/memory/emotion_coordinates.dart`：`EmotionCoordinates.tickDecay` 在發訊息前處理自然衰減、閒置衰減與維度互動。
-- `lib/memory/emotion_coordinates.dart`：`EmotionCoordinates.onNewWindow` 保留原函式規則，將該 scope 的 active 期待感點減半；本版原有呼叫關係未變，靜態搜尋未見實際呼叫入口。
 - `lib/memory/emotion_coordinates.dart`：`EmotionCoordinates.resetAll` 將指定 scope 的 active 點標記為 dissipated。
 - `lib/screens/chat_screen_generation.dart`：`_ChatScreenState._sendMessageLocked`（文字／圖片共用同一路徑） 以 `_emotionScopeId` 呼叫寫入與衰減。
 - `lib/screens/call_screen.dart`：`_CallScreenState._generateTurn` 以角色 id 寫入日常通話情緒。

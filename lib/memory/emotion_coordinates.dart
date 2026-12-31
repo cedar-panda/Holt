@@ -15,7 +15,6 @@ import 'database.dart';
 ///   持久門檻：90 → 85
 ///   長期進度條：安全感+負面情緒 用 7 天滑動均值（不是單次打點直接拉）
 ///   交互衰減：安全感 ↔ 負面情緒 雙向影響
-///   期待感：每開新窗口 ÷2
 ///   翻舊帳：grudge_sealed 機制——
 ///     同輪負面情緒 ≥70 且有具體事件記憶 → 自動掛 grudge_sealed
 ///     負面情緒 bar 30/60/90 三檔概率 roll（15%/45%/80%）
@@ -32,7 +31,7 @@ import 'database.dart';
 ///   < 10 → 自然消散
 ///   10~84 → 標準衰減（濃度高掉慢）
 ///   ≥ 85 → 不自然衰減，需事件消解
-///   期待感特殊：每開新窗口先 ÷2；窗口內 90min 線性歸零
+///   期待感特殊：90min 線性歸零；開新窗口不減半
 ///
 /// ## 交互衰減
 ///   安全感 > 60 → 負面衰減加速 ×1.3
@@ -508,43 +507,6 @@ class EmotionCoordinates {
       orderBy: 'created_at DESC',
     );
     return rows.map(EmotionPoint.fromMap).toList();
-  }
-
-  // ─────────────────────────────────────────────
-  // 新窗口：期待感 ÷2
-  // ─────────────────────────────────────────────
-
-  /// 開新窗口時調用。將所有 active 期待感點濃度減半，
-  /// 低於消散線的直接散。
-  static Future<void> onNewWindow(String characterId) async {
-    await _ensureTable();
-    final db = await DatabaseHelper.database;
-    final rows = await db.query(
-      'emotion_points',
-      where: "character_id = ? AND type = '期待感' AND status = 'active'",
-      whereArgs: [characterId],
-    );
-    final now = DateTime.now().toIso8601String();
-    for (final row in rows) {
-      final id = row['id'] as int;
-      final c = (row['concentration'] as num).toDouble();
-      final halved = c / 2;
-      if (halved < kDissipateBelow) {
-        await db.update(
-          'emotion_points',
-          {'status': 'dissipated', 'concentration': halved, 'updated_at': now},
-          where: 'id = ?',
-          whereArgs: [id],
-        );
-      } else {
-        await db.update(
-          'emotion_points',
-          {'concentration': halved, 'updated_at': now},
-          where: 'id = ?',
-          whereArgs: [id],
-        );
-      }
-    }
   }
 
   // ─────────────────────────────────────────────

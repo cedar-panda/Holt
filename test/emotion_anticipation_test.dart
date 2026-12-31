@@ -42,11 +42,6 @@ void main() {
   test('anticipation keeps the original numerical rules', () async {
     await EmotionCoordinates.addPoint(point('期待感', 95));
     expect((await EmotionCoordinates.bars('character'))['期待感'], 80);
-    await EmotionCoordinates.onNewWindow('character');
-    expect(
-      (await EmotionCoordinates.activePoints('character')).single.concentration,
-      40,
-    );
     await EmotionCoordinates.addPoint(point('負面情緒', 70, scope: 'negative'));
     await EmotionCoordinates.addPoint(point('期待感', 95, scope: 'negative'));
     expect(
@@ -133,7 +128,6 @@ void main() {
         characterId: 'character',
       );
       await EmotionCoordinates.tickDecay('character');
-      await EmotionCoordinates.onNewWindow('character');
       await EmotionCoordinates.resetAll('character');
       await EmotionCoordinates.startupMaintenance('character');
       expect(
