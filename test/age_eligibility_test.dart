@@ -127,6 +127,7 @@ void main() {
     await tester.tap(link);
     await tester.pumpAndSettle();
     expect(find.textContaining('Holt privacy notes'), findsOneWidget);
+    expect(find.textContaining('# Holt privacy notes'), findsNothing);
     expect(await UserSettings.canUseHolt(), isFalse);
   });
 
