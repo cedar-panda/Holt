@@ -39,6 +39,7 @@ class _AgeEligibilityScreenState extends State<AgeEligibilityScreen> {
   bool _ageWheelMoving = false;
   bool _loadFailed = false;
   bool _declined = false;
+  bool _returningUser = false;
   bool _readToEnd = false;
   bool _termsAccepted = false;
   bool _disclaimerAcknowledged = false;
@@ -102,6 +103,7 @@ class _AgeEligibilityScreenState extends State<AgeEligibilityScreen> {
     try {
       final eligibility = await UserSettings.getAgeEligibility();
       final consent = await UserSettings.getLegalConsent();
+      final returningUser = !await UserSettings.shouldShowInitialSetup();
       if (!mounted) return;
       if (eligibility == AgeEligibility.adult &&
           consent == LegalConsent.accepted) {
@@ -110,6 +112,7 @@ class _AgeEligibilityScreenState extends State<AgeEligibilityScreen> {
       }
       setState(() {
         _eligibility = eligibility;
+        _returningUser = returningUser;
         _declined = consent == LegalConsent.declined;
         _loadFailed = false;
         if (eligibility == AgeEligibility.unconfirmed) _age = null;
@@ -394,7 +397,13 @@ class _AgeEligibilityScreenState extends State<AgeEligibilityScreen> {
 
   List<Widget> _formContent() => [
     Text(
-      L.pick(en: 'Confirm eligibility', zhTW: '使用資格確認', zhCN: '使用资格确认'),
+      _eligibility == AgeEligibility.adult
+          ? L.pick(en: 'Confirm eligibility', zhTW: '使用資格確認', zhCN: '使用资格确认')
+          : L.pick(
+              en: 'One question before you come in',
+              zhTW: '進門前，先問你一件事',
+              zhCN: '进门前，先问你一件事',
+            ),
       style: YanciTheme.headingMedium,
     ),
     const SizedBox(height: 12),
@@ -410,12 +419,23 @@ class _AgeEligibilityScreenState extends State<AgeEligibilityScreen> {
     else ...[
       Text(
         L.pick(
-          en: 'Please select your actual age. Holt retains only the eligibility result, not your exact age.',
-          zhTW: '請選擇你的實際年齡。Holt 僅在本機保留資格判定結果，不儲存你的實際年齡。',
-          zhCN: '请选择你的实际年龄。Holt 仅在本机保留资格判定结果，不存储你的实际年龄。',
+          en: 'Holt is a home for adults, so please select your actual age. Your age is not saved, only whether you may come in, and only on this device.',
+          zhTW: 'Holt 是給成年人住的地方，請選擇你的實際年齡。我們不會記下你幾歲，只在這台裝置上留下能不能進門的結果。',
+          zhCN: 'Holt 是给成年人住的地方，请选择你的实际年龄。我们不会记下你几岁，只在这台设备上留下能不能进门的结果。',
         ),
         style: YanciTheme.bodyText,
       ),
+      if (_returningUser) ...[
+        const SizedBox(height: 8),
+        Text(
+          L.pick(
+            en: 'Your characters and memories are still here.',
+            zhTW: '你的角色和記憶都還在。',
+            zhCN: '你的角色和记忆都还在。',
+          ),
+          style: YanciTheme.bodyText,
+        ),
+      ],
       const SizedBox(height: 16),
       _ageWheel(),
     ],
@@ -423,9 +443,9 @@ class _AgeEligibilityScreenState extends State<AgeEligibilityScreen> {
       const SizedBox(height: 24),
       Text(
         L.pick(
-          en: 'Read both documents through to the end before confirming.',
-          zhTW: '請將以下兩份文件閱讀至底部，再勾選確認。',
-          zhCN: '请将以下两份文件阅读至底部，再勾选确认。',
+          en: 'The two documents below are a little long, but they concern you. Read to the end to confirm.',
+          zhTW: '下面兩份文件有點長，但跟你有關。看到底，就能勾選確認。',
+          zhCN: '下面两份文件有点长，但跟你有关。看到底，就能勾选确认。',
         ),
         style: YanciTheme.bodyText,
       ),
