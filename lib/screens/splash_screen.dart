@@ -47,6 +47,11 @@ class SplashScreen extends StatefulWidget {
   /// pushReplacement 退場，換掉的是最上面那頁，太早疊上來會被它換走。
   static Future<void> get finished => _finished.future;
 
+  /// Only mark navigation as ready after the local age gate is passed.
+  static void markFinished() {
+    if (!_finished.isCompleted) _finished.complete();
+  }
+
   @override
   State<SplashScreen> createState() => _SplashScreenState();
 }
@@ -372,9 +377,16 @@ class _SplashScreenState extends State<SplashScreen>
       Navigator.of(context).pop();
       return;
     }
-    final shouldSetUp = await UserSettings.shouldShowInitialSetup();
+    final route = await _firstRoute();
     if (!mounted) return;
-    _openFirstPage(shouldSetUp ? '/initial_setup' : '/home');
+    _openFirstPage(route);
+  }
+
+  Future<String> _firstRoute() async {
+    if (!await UserSettings.canUseHolt()) return '/age_eligibility';
+    return await UserSettings.shouldShowInitialSetup()
+        ? '/initial_setup'
+        : '/home';
   }
 
   void _openFirstPage(String route) {
@@ -390,7 +402,7 @@ class _SplashScreenState extends State<SplashScreen>
             : const Duration(milliseconds: 650),
       ),
     );
-    if (!SplashScreen._finished.isCompleted) SplashScreen._finished.complete();
+    if (route != '/age_eligibility') SplashScreen.markFinished();
   }
 
   Future<void> _selectLanguage(String locale) async {
@@ -410,7 +422,8 @@ class _SplashScreenState extends State<SplashScreen>
         await _exitCtrl.forward(from: 0);
         if (!mounted) return;
       }
-      _openFirstPage('/initial_setup');
+      final route = await _firstRoute();
+      if (mounted) _openFirstPage(route);
     } catch (_) {
       if (!mounted) return;
       setState(() {

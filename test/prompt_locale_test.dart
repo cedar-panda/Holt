@@ -108,6 +108,8 @@ void main() {
       'updated_at': '2026-07-11T00:00:00.000',
     });
 
+    expect(point('anticipation').type, '期待感');
+    expect(point('期待感').type, '期待感');
     expect(point('desire').type, '慾望');
     expect(point('欲望').type, '慾望');
     expect(point('negative emotion').type, '負面情緒');
@@ -119,23 +121,31 @@ void main() {
     'emotion protocol and five dimensions follow all three locales',
     () async {
       await L.setLocale('zh_TW');
-      expect(EmotionCoordinates.abilityPrompt(), contains('安全感／慾望／愜意／負面情緒／戲謔'));
+      expect(
+        EmotionCoordinates.abilityPrompt(),
+        contains('安全感／期待感／愜意／負面情緒／戲謔'),
+      );
       expect(EmotionCoordinates.displayDimension('負面情緒'), '負面情緒');
 
       await L.setLocale('zh_CN');
-      expect(EmotionCoordinates.abilityPrompt(), contains('安全感／欲望／惬意／负面情绪／戏谑'));
-      expect(EmotionCoordinates.displayDimension('慾望'), '欲望');
+      expect(
+        EmotionCoordinates.abilityPrompt(),
+        contains('安全感／期待感／惬意／负面情绪／戏谑'),
+      );
+      expect(EmotionCoordinates.displayDimension('期待感'), '期待感');
       expect(EmotionCoordinates.displayDimension('負面情緒'), '负面情绪');
 
       await L.setLocale('en');
       final prompt = EmotionCoordinates.abilityPrompt();
       expect(
         prompt,
-        contains('Security / Desire / Comfort / Negative emotion / Banter'),
+        contains(
+          'Security / Anticipation / Comfort / Negative emotion / Banter',
+        ),
       );
       expect(prompt, isNot(contains('write these Chinese labels')));
       expect(EmotionCoordinates.displayDimension('安全感'), 'Security');
-      expect(EmotionCoordinates.displayDimension('慾望'), 'Desire');
+      expect(EmotionCoordinates.displayDimension('期待感'), 'Anticipation');
       expect(EmotionCoordinates.displayDimension('愜意'), 'Comfort');
       expect(EmotionCoordinates.displayDimension('負面情緒'), 'Negative emotion');
       expect(EmotionCoordinates.displayDimension('戲謔'), 'Banter');

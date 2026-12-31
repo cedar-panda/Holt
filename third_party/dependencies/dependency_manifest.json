@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-12-27T18:12:43Z",
+  "generated_at_utc": "2026-12-31T15:18:42Z",
   "scope": {
     "source_tree": "All packages resolved in pubspec.lock, including dev and non-Android platform transitive packages",
     "binary_release": "Android only; Maven/native snapshots must be regenerated from the final release build"
   },
   "inputs": {
-    "pubspec_yaml_sha256": "eb01c93781ca8f3b6928ccae369695ebe7d05f90c4992421fd0f64549b556ac4",
+    "pubspec_yaml_sha256": "7f1bc3831cd1c051d1d6c6391bf8297fba08f298ad8386c9f48e10586812f892",
     "pubspec_lock_sha256": "67e35745f87fce098ebd7eaf4586793985d8e1f1a700b07839be886016c9d297",
     "package_config_sha256": "96bab64985768e754cb9eb54d8f391cc91a2adaada661ae96713e39833b526d6",
     "android_maven_report_sha256": "c96e671c05cb3bc5566fb180552d41ae56232bae2e7763ecbc8dd7182d9e13e5",

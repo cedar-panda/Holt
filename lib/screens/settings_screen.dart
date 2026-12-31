@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 import '../services/locale_strings.dart';
+import '../services/legal_document.dart';
 import '../services/feature_hint_service.dart';
 import '../services/settings_manager.dart';
 import '../services/settings/guide_settings.dart';
@@ -369,6 +370,14 @@ class _SettingsSectionBodyState extends State<SettingsSectionBody> {
         ),
       ),
       _rows([
+        for (final document in LegalDocument.values) ...[
+          _legalRow(
+            icon: Icons.description_outlined,
+            label: document.title,
+            onTap: () => _showBundledDocument(document.asset, document.title),
+          ),
+          const SettingsDivider(indent: 0),
+        ],
         _legalRow(
           icon: Icons.article_outlined,
           label: L.pick(en: 'Open-source licenses', zhTW: '開源授權'),

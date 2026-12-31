@@ -9,6 +9,8 @@
   Bring your own API key · No backend server · Built to keep costs low
 </p>
 
+Holt's Android and iOS builds are intended for users aged 18 and above and require local age eligibility confirmation and agreement to the [Terms of use](assets/legal/terms.en.txt) and acknowledgment of the [Disclaimer](assets/legal/disclaimer.en.txt) before use.
+
 <p align="center">
   <strong>English</strong> ·
   <a href="README.zh-TW.md">繁體中文</a> ·

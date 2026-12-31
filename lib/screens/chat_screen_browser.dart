@@ -3,68 +3,97 @@ part of 'chat_screen.dart';
 extension _ChatScreenBrowser on _ChatScreenState {
   static const int _maxBrowserStepsPerTurn = 5;
 
-  Future<bool> _confirmBrowserOpen(Uri url) async {
+  Future<bool> _confirmBrowserOpen(
+    Uri url,
+    ToolCancellationToken cancellationToken,
+  ) async {
     if (!mounted) return false;
-    return await showHoltDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            backgroundColor: Color.alphaBlend(
-              YanciTheme.surfacePanel,
-              YanciTheme.backgroundGradient.first,
-            ).withValues(alpha: 1),
-            title: Text(
-              L.pick(
-                en: 'Let the model open this page?',
-                zhTW: '允許模型開啟這個網頁？',
-                zhCN: '允许模型打开这个网页？',
-              ),
-              style: YanciTheme.headingMedium,
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SelectableText(
-                  url.host,
-                  style: YanciTheme.bodyText.copyWith(
-                    color: YanciTheme.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  selectionControls: steadySelectionControls,
-                ),
-                const SizedBox(height: 10),
-                Text(
+    cancellationToken.throwIfCancelled();
+    BuildContext? confirmationContext;
+    void dismissConfirmation(String? _) {
+      scheduleMicrotask(() {
+        final dialogContext = confirmationContext;
+        if (dialogContext == null || !dialogContext.mounted) return;
+        final route = ModalRoute.of(dialogContext);
+        if (route != null && route.isActive) {
+          Navigator.of(dialogContext).removeRoute(route, false);
+        }
+      });
+    }
+
+    final unlink = cancellationToken.addListener(dismissConfirmation);
+    try {
+      return await showHoltDialog<bool>(
+            context: context,
+            builder: (dialogContext) {
+              confirmationContext = dialogContext;
+              if (cancellationToken.isCancelled) {
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => dismissConfirmation(null),
+                );
+              }
+              return AlertDialog(
+                backgroundColor: Color.alphaBlend(
+                  YanciTheme.surfacePanel,
+                  YanciTheme.backgroundGradient.first,
+                ).withValues(alpha: 1),
+                title: Text(
                   L.pick(
-                    en: 'The page stays visible. The model may read, tap, scroll, fill ordinary text fields, and request a screenshot. Passwords, form submission, downloads, popups and cross-domain navigation are blocked.',
-                    zhTW:
-                        '網頁會保持可見。模型可以讀取、點擊、捲動、填寫一般文字欄位並按需截圖；密碼、表單送出、下載、彈窗與跨網域會被阻止。',
-                    zhCN:
-                        '网页会保持可见。模型可以读取、点击、滚动、填写普通文本字段并按需截图；密码、表单提交、下载、弹窗与跨域会被阻止。',
+                    en: 'Let the model open this page?',
+                    zhTW: '允許模型開啟這個網頁？',
+                    zhCN: '允许模型打开这个网页？',
                   ),
-                  style: YanciTheme.bodySmall.copyWith(
-                    color: YanciTheme.textSecondary,
-                    height: 1.45,
+                  style: YanciTheme.headingMedium,
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SelectableText(
+                      url.host,
+                      style: YanciTheme.bodyText.copyWith(
+                        color: YanciTheme.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      selectionControls: steadySelectionControls,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      L.pick(
+                        en: 'The page stays visible. The model may read, tap, scroll, fill ordinary text fields, and request a screenshot. Passwords, form submission, downloads, popups and cross-domain navigation are blocked.',
+                        zhTW:
+                            '網頁會保持可見。模型可以讀取、點擊、捲動、填寫一般文字欄位並按需截圖；密碼、表單送出、下載、彈窗與跨網域會被阻止。',
+                        zhCN:
+                            '网页会保持可见。模型可以读取、点击、滚动、填写普通文本字段并按需截图；密码、表单提交、下载、弹窗与跨域会被阻止。',
+                      ),
+                      style: YanciTheme.bodySmall.copyWith(
+                        color: YanciTheme.textSecondary,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(false),
+                    child: Text(L.pick(en: 'Cancel', zhTW: '取消', zhCN: '取消')),
                   ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(L.pick(en: 'Cancel', zhTW: '取消', zhCN: '取消')),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: YanciTheme.accent,
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(L.pick(en: 'Open', zhTW: '開啟', zhCN: '打开')),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: YanciTheme.accent,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () => Navigator.of(dialogContext).pop(true),
+                    child: Text(L.pick(en: 'Open', zhTW: '開啟', zhCN: '打开')),
+                  ),
+                ],
+              );
+            },
+          ) ??
+          false;
+    } finally {
+      unlink();
+    }
   }
 
   Future<void> _launchBrowserSession(BrowserAutomationSession session) async {
@@ -73,7 +102,12 @@ extension _ChatScreenBrowser on _ChatScreenState {
       builder: (_) => ModelBrowserScreen(session: session),
       fullscreenDialog: true,
     );
-    unawaited(Navigator.of(context).push(route));
+    final navigator = Navigator.of(context);
+    unawaited(navigator.push(route).then((_) => session.close()));
+    session.registerPageCloser(() async {
+      await Future<void>.delayed(Duration.zero);
+      if (navigator.mounted && route.isActive) navigator.removeRoute(route);
+    });
     await Future<void>.delayed(Duration.zero);
   }
 
@@ -106,15 +140,46 @@ extension _ChatScreenBrowser on _ChatScreenState {
           characterId: _activeCharacterId,
         ),
       );
+      if (!_isCurrentGeneration(generationSerial) || _stopGenerationRequested) {
+        return visibleText;
+      }
       if (toolResult.status != ToolResultStatus.success ||
           toolResult.data is! BrowserObservation) {
-        final reason =
-            toolResult.failure?.message ??
-            L.pick(
+        final reason = switch (toolResult.failure?.domainCode) {
+          BrowserAutomationService.loadTimeoutCode => L.pick(
+            en: 'The page took too long to load (60 seconds).',
+            zhTW: '網頁載入逾時（60 秒）。',
+            zhCN: '网页加载超时（60 秒）。',
+          ),
+          BrowserAutomationService.operationTimeoutCode => L.pick(
+            en: 'The browser action timed out (15 seconds).',
+            zhTW: '網頁操作逾時（15 秒）。',
+            zhCN: '网页操作超时（15 秒）。',
+          ),
+          'browser.load_failed' => L.pick(
+            en: 'The page could not be loaded.',
+            zhTW: '網頁未能載入。',
+            zhCN: '网页未能加载。',
+          ),
+          _ => switch (toolResult.status) {
+            ToolResultStatus.cancelled ||
+            ToolResultStatus.permissionDenied => L.pick(
+              en: 'Browser operation cancelled.',
+              zhTW: '已取消網頁操作。',
+              zhCN: '已取消网页操作。',
+            ),
+            ToolResultStatus.timedOut => L.pick(
+              en: 'Browser operation timed out.',
+              zhTW: '模型瀏覽器操作逾時。',
+              zhCN: '模型浏览器操作超时。',
+            ),
+            _ => L.pick(
               en: 'The browser action could not be completed.',
               zhTW: '這一步網頁操作未能完成。',
               zhCN: '这一步网页操作未能完成。',
-            );
+            ),
+          },
+        };
         return '$visibleText\n\n$reason'.trim();
       }
       final observation = toolResult.data! as BrowserObservation;

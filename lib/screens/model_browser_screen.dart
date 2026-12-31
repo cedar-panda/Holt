@@ -6,6 +6,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../services/browser_automation_service.dart';
 import '../services/locale_strings.dart';
 import '../services/public_web_uri.dart';
+import '../services/tool_runner.dart';
 import '../theme/app_theme.dart';
 
 class ModelBrowserScreen extends StatefulWidget {
@@ -47,6 +48,9 @@ class _ModelBrowserScreenState extends State<ModelBrowserScreen>
           zhCN: '已阻止离开 $_allowedHost',
         );
       });
+      if (!_attached && action.isForMainFrame) {
+        widget.session.failLoad();
+      }
     }
     return allowed
         ? NavigationActionPolicy.ALLOW
@@ -92,7 +96,7 @@ class _ModelBrowserScreenState extends State<ModelBrowserScreen>
             label: L.pick(en: 'Close browser', zhTW: '關閉瀏覽器', zhCN: '关闭浏览器'),
             child: IconButton(
               tooltip: L.pick(en: 'Close', zhTW: '關閉', zhCN: '关闭'),
-              onPressed: () => Navigator.of(context).maybePop(),
+              onPressed: () => widget.session.close(),
               icon: const Icon(Icons.close_rounded),
             ),
           ),
@@ -165,17 +169,24 @@ class _ModelBrowserScreenState extends State<ModelBrowserScreen>
           if (parsed != null && mounted) setState(() => _currentUrl = parsed);
         },
         onLoadStop: (_, url) {
-          final parsed = Uri.tryParse(url?.toString() ?? '');
-          if (parsed != null && mounted) {
-            setState(() {
-              _currentUrl = parsed;
-              _progress = 1;
-              _status = '';
-            });
+          if (!mounted || widget.session.isClosed) return;
+          final parsed = safeWebSearchSourceUri(url?.toString() ?? '');
+          if (parsed == null || parsed.host.toLowerCase() != _allowedHost) {
+            return;
           }
+          setState(() {
+            _currentUrl = parsed;
+            _progress = 1;
+            _status = '';
+          });
           if (!_attached) {
             _attached = true;
             widget.session.attach(this);
+          }
+        },
+        onReceivedError: (_, request, _) {
+          if (request.isForMainFrame == true && !_attached) {
+            widget.session.failLoad();
           }
         },
         shouldOverrideUrlLoading: (_, action) => _guardNavigation(action),
@@ -200,9 +211,18 @@ class _ModelBrowserScreenState extends State<ModelBrowserScreen>
   }
 
   Future<Object?> _javascript(String source) async {
+    _ensureActive();
     final controller = _controller;
     if (controller == null) throw StateError('Browser is not ready.');
-    return controller.evaluateJavascript(source: source);
+    final result = await controller.evaluateJavascript(source: source);
+    _ensureActive();
+    return result;
+  }
+
+  void _ensureActive() {
+    if (!mounted || widget.session.isClosed) {
+      throw const ToolCancelledException();
+    }
   }
 
   @override
@@ -261,9 +281,11 @@ class _ModelBrowserScreenState extends State<ModelBrowserScreen>
 
   @override
   Future<BrowserObservation> back() async {
+    _ensureActive();
     final controller = _controller;
     if (controller == null) throw StateError('Browser is not ready.');
     if (await controller.canGoBack()) {
+      _ensureActive();
       await controller.goBack();
       await Future<void>.delayed(const Duration(milliseconds: 500));
     }
@@ -272,6 +294,7 @@ class _ModelBrowserScreenState extends State<ModelBrowserScreen>
 
   @override
   Future<BrowserObservation> screenshot() async {
+    _ensureActive();
     final controller = _controller;
     if (controller == null) throw StateError('Browser is not ready.');
     final bytes = await controller.takeScreenshot(
@@ -281,6 +304,7 @@ class _ModelBrowserScreenState extends State<ModelBrowserScreen>
         snapshotWidth: 900,
       ),
     );
+    _ensureActive();
     if (bytes == null || bytes.isEmpty) {
       throw StateError('Browser screenshot failed.');
     }
@@ -295,7 +319,10 @@ class _ModelBrowserScreenState extends State<ModelBrowserScreen>
   @override
   Future<void> close() async {
     if (!mounted) return;
-    await Navigator.of(context).maybePop();
+    final route = ModalRoute.of(context);
+    if (route != null && route.isActive) {
+      Navigator.of(context).removeRoute(route);
+    }
   }
 }
 

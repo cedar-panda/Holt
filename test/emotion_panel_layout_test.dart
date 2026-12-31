@@ -68,6 +68,8 @@ void main() {
       find.byKey(const ValueKey('emotion-panel-collapse')),
       findsOneWidget,
     );
+    expect(find.text('Anticipation'), findsOneWidget);
+    expect(find.text('Desire'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());

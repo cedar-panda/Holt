@@ -1,9 +1,89 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum AgeEligibility { unconfirmed, adult, underage }
+
+enum LegalConsent { unconfirmed, accepted, declined }
+
 /// 用戶檔案、角色設定、雜項偏好
 class UserSettings {
   static const int currentFirstLaunchLanguageVersion = 1;
   static const int currentInitialSetupVersion = 1;
+  static const int minimumAge = 18;
+  static const int maximumAge = 120;
+  // Increment when either bundled legal document requires renewed consent.
+  static const int currentLegalConsentVersion = 1;
+
+  /// Only the local eligibility result is retained. Never include this key in
+  /// portable backups: a different installation must confirm its own age.
+  static const String ageEligibilityPreferenceKey = 'age_eligibility_v1';
+
+  /// Positive version = accepted, negative version = explicitly declined.
+  /// This result applies only to the local installation.
+  static const String legalConsentPreferenceKey = 'legal_consent_version';
+
+  static LegalConsent _readLegalConsent(SharedPreferences prefs) {
+    final version = prefs.get(legalConsentPreferenceKey);
+    if (version == currentLegalConsentVersion) return LegalConsent.accepted;
+    if (version == -currentLegalConsentVersion) return LegalConsent.declined;
+    return LegalConsent.unconfirmed;
+  }
+
+  static Future<LegalConsent> getLegalConsent() async =>
+      _readLegalConsent(await SharedPreferences.getInstance());
+
+  static Future<bool> canUseHolt({bool reload = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (reload) await prefs.reload();
+    return _readAgeEligibility(prefs) == AgeEligibility.adult &&
+        _readLegalConsent(prefs) == LegalConsent.accepted;
+  }
+
+  static Future<void> setLegalConsent({required bool accepted}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (accepted && _readAgeEligibility(prefs) != AgeEligibility.adult) {
+      throw StateError('Adult eligibility is required');
+    }
+    final version = accepted
+        ? currentLegalConsentVersion
+        : -currentLegalConsentVersion;
+    if (!await prefs.setInt(legalConsentPreferenceKey, version)) {
+      await prefs.reload();
+      throw StateError('Could not save legal consent');
+    }
+  }
+
+  static Future<AgeEligibility> getAgeEligibility({bool reload = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (reload) await prefs.reload();
+    return _readAgeEligibility(prefs);
+  }
+
+  static AgeEligibility _readAgeEligibility(SharedPreferences prefs) {
+    return switch (prefs.get(ageEligibilityPreferenceKey)) {
+      'adult' => AgeEligibility.adult,
+      'underage' => AgeEligibility.underage,
+      _ => AgeEligibility.unconfirmed,
+    };
+  }
+
+  static Future<bool> isAdultEligible({bool reload = false}) async =>
+      await getAgeEligibility(reload: reload) == AgeEligibility.adult;
+
+  static Future<AgeEligibility> confirmAge(int age) async {
+    if (age < 0 || age > maximumAge) {
+      throw ArgumentError.value(age, 'age', 'Age is outside the valid range');
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final existing = _readAgeEligibility(prefs);
+    if (existing != AgeEligibility.unconfirmed) return existing;
+    final eligibility = age >= minimumAge
+        ? AgeEligibility.adult
+        : AgeEligibility.underage;
+    if (!await prefs.setString(ageEligibilityPreferenceKey, eligibility.name)) {
+      throw StateError('Could not save age eligibility');
+    }
+    return eligibility;
+  }
 
   // ═══ 用戶檔案 ═══
   static const String _keyUserName = 'user_profile_nickname';

@@ -9,6 +9,8 @@
   API Key 需自备 · 不上传后端 · 尽可能帮你省钱
 </p>
 
+Holt 的 Android 与 iOS 版本仅供年满 18 岁者使用，使用前须在本机确认年龄资格、同意[使用条款](assets/legal/terms.zh-CN.txt)及阅读确认[免责声明](assets/legal/disclaimer.zh-CN.txt)。
+
 <p align="center">
   <a href="README.md">English</a> ·
   <a href="README.zh-TW.md">繁體中文</a> ·

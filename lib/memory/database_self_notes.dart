@@ -1,6 +1,17 @@
 part of 'database.dart';
 
 class _SelfNoteStore {
+  static final changes = ValueNotifier<({String characterId, int revision})?>(
+    null,
+  );
+
+  static void _announce(String characterId) {
+    changes.value = (
+      characterId: characterId,
+      revision: (changes.value?.revision ?? 0) + 1,
+    );
+  }
+
   static Future<bool> appendSelfNote(String characterId, String note) async {
     final result = await appendSelfNoteDetailed(
       characterId,
@@ -21,7 +32,7 @@ class _SelfNoteStore {
     List<int> sourceMessageIds = const <int>[],
   }) async {
     final db = await DatabaseHelper.database;
-    return db.transaction<({bool accepted, int? recordId})>((txn) async {
+    final committed = await db.transaction((txn) async {
       final rows = await txn.query(
         'characters',
         columns: ['self_notes'],
@@ -160,6 +171,8 @@ class _SelfNoteStore {
       }
       return (accepted: true, recordId: recordId);
     });
+    if (committed.accepted) _announce(characterId);
+    return committed;
   }
 
   static Future<bool> deleteSelfNote(String characterId, String note) async {
@@ -480,11 +493,12 @@ class _SelfNoteStore {
     final noteIds = ids.toSet().toList(growable: false);
     if (noteIds.isEmpty) return;
     final db = await DatabaseHelper.database;
+    final changedCharacters = <String>{};
     await db.transaction((txn) async {
       for (final id in noteIds) {
         final rows = await txn.query(
           'character_self_notes',
-          columns: const <String>['source_message_ids_json'],
+          columns: const <String>['character_id', 'source_message_ids_json'],
           where: 'id = ?',
           whereArgs: <Object?>[id],
           limit: 1,
@@ -513,8 +527,12 @@ class _SelfNoteStore {
           where: 'id = ?',
           whereArgs: <Object?>[id],
         );
+        changedCharacters.add(rows.first['character_id'] as String);
       }
     });
+    for (final characterId in changedCharacters) {
+      _announce(characterId);
+    }
   }
 
   static Future<void> _backfillCharacterSelfNotes(

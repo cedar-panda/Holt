@@ -1,0 +1,37 @@
+Version 1.0
+
+1. Nature of the product
+
+Holt is a free, open-source, local-first AI interaction application maintained by an individual developer. It provides AI conversation, role-play, memory management and related features. Holt does not operate its own AI model service. Users may configure third-party model services, API keys or local models.
+
+2. Eligibility
+
+The official Holt distribution is intended for people aged eighteen or older. Users must truthfully declare their age and ensure that they satisfy the eligibility requirements of applicable law. People under eighteen must not use the interactive features of the official distribution, even with parental or guardian consent. Users should prevent minors from accessing an installation that has already confirmed adult eligibility.
+
+3. User responsibilities
+
+Users must comply with applicable law and bear the responsibilities imposed by law for content they enter, import, generate, store, use or distribute. When using third-party model services, users must comply with their use policies and must not engage in unlawful activity, fraud, infringement of others' rights or child sexual exploitation.
+
+4. Third-party services
+
+Users choose and configure their APIs, model providers or compatible endpoints. Users must satisfy the eligibility requirements and comply with each provider's terms, content policies, privacy policies, permitted purposes and regional restrictions. Third-party pricing, charges, usage limits, model updates, discontinuation, account actions and data handling are determined by the respective providers.
+
+5. Charges
+
+The official Holt distribution is currently available free of charge. Charges for third-party models, APIs or other external services are settled between the user and the respective provider. Usage and cost estimates displayed in Holt are for reference. Actual charges are determined by the provider's billing records.
+
+6. Data and privacy
+
+Conversations, characters, memories and application settings are primarily stored on the user's device. Necessary data may be sent to the respective services when remote models or other network features are used. See the Privacy Notes for details. Users should protect their API keys, devices, backup files and backup passwords. Holt retains the age eligibility result and legal consent version locally, but does not retain the exact age.
+
+7. Maintenance and updates
+
+Holt is an individually maintained open-source project. Features, compatibility and maintenance arrangements may change as development progresses. The maintainer addresses issues according to available resources and cannot guarantee continuous availability of every version, feature or third-party service, or a particular response time.
+
+8. Open-source licensing
+
+Holt's source code is provided under GNU AGPL-3.0. Third-party components remain subject to their respective licenses. These terms and the adult eligibility policy do not diminish the rights to use, study, modify or redistribute the software under its open-source license. Distributors of independently modified or redistributed versions are responsible for their own maintenance and related matters.
+
+9. Changes and discontinuing use
+
+These terms may be updated in response to product changes, third-party service policies or legal requirements. Material changes will require renewed confirmation. Users may decline and discontinue using the interactive features of the official distribution while retaining access to export existing local data or uninstall the application. Users may stop using Holt at any time.

@@ -6,6 +6,8 @@
 ## 資料存在哪（資料表 / SharedPreferences key）
 - 啟動流程本身不另存業務資料；報錯捕捉會在 App Support 建立 `diagnostics/pending_crashes.jsonl` 暫存未處理錯誤。
 - 主題、語言、保活、小人等仍使用各自既有的 SharedPreferences key。
+- Android／iOS 使用 `age_eligibility_v1` 保存本機成年資格（`adult`／`underage`；未設定即待確認），不保存實際年齡。首次設定及既有安裝皆需確認，結果不能在 App 內修改，亦不進可攜備份。
+- `legal_consent_version` 保存同意（正版本值）或明確不同意（負版本值）；未設定或舊版本須重新確認。兩份文件共用 `UserSettings.currentLegalConsentVersion`（目前 1），獨立於不可修改的成年資格，只保存於本機，排除備份匯出與匯入。
 - 首次設定進度使用 `initial_setup_step`（0～4）與 `initial_setup_mode`；後續畫面內弱提示使用 `weak_guidance_seen_*_v1`，總退出仍由 `weak_guidance_opt_out` 控制。
 - 首次收到普通角色回覆後保存 `first_chat_reply_received_v1`；舊資料若已有非嚮導 AI 訊息，側邊欄會只讀遷移這個里程碑。
 - 頭像修復仍更新 `characters.avatar_path`、`user_personas.avatar_path` 與使用者頭像偏好。
@@ -14,6 +16,9 @@
 - `lib/main.dart`：`main`、`_initializeAfterFirstFrame`、`_startupStep`、`_prepareGlobalErrorCapture`
 - `lib/services/app_error_log_service.dart`：`prepareCrashCapture`、`recordUnhandledSync`
 - `lib/screens/splash_screen.dart`：`_startSequence`
+- `lib/screens/splash_screen.dart:_firstRoute` 在初次語言選擇後／前往首頁前檢查 `UserSettings.canUseHolt`。`lib/screens/age_eligibility_screen.dart` 先顯示年齡資格，再顯示 `assets/legal/` 中的三語使用條款與免責聲明正文，滑到頁尾後可勾選兩項確認。拒絕條款可重新閱讀；未成年或拒絕條款皆可匯出本機加密備份，Android 開啟系統卸載確認，iOS 顯示刪除 App 指引。設定頁的法律與開源區可重讀同一份本機文件。
+- 年齡欄使用 `CupertinoPicker` 與 `EdgeFade`，初始項為未選擇；停輪後才更新正式年齡欄位，捲動期間不得繼續。表單固定頂部避免未成年／成年條款區塊切換造成跳動。
+- 成年且同意當前版本條款後才完成 `SplashScreen.finished`，恢復通知路由、保活、下載器及 QR 深連結；背景保活每次執行前重讀資格與條款，`ApiSettings.buildAdapter` 亦拒絕不符合條件者。
 - `lib/screens/initial_setup_screen.dart:_continueFromMode` 以「日常陪伴／RP 故事／日常與 RP／極簡純聊」一次寫入模式與功能預設；每次選擇都會明確覆蓋該方案負責的開關，避免沿用上一次方案的殘留狀態。舊 `basic`／`advanced`／`custom` 值會映射到新選項。
 - 各啟動服務只寫回自己原有的通知器或資料層。
 

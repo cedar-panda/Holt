@@ -681,6 +681,9 @@ class DatabaseHelper {
     contextMode: contextMode,
   );
 
+  static ValueListenable<({String characterId, int revision})?>
+  get selfNoteChanges => _SelfNoteStore.changes;
+
   /// 追加角色自我註記（最多保留 12 條，先進先出）。
   ///
   /// 完全相同或正規化後相似度 >= 90% 的條目只保留資訊較完整的一條。

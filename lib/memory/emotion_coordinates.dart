@@ -11,11 +11,11 @@ import 'database.dart';
 /// ═══════════════════════════════════════════════════════════════
 ///
 /// V1 → V2 核心變更：
-///   維度：9核心+8動態 → 5常駐（安全感/慾望/愜意/負面情緒/戲謔），全跨窗口
+///   維度：9核心+8動態 → 5常駐（安全感/期待感/愜意/負面情緒/戲謔），全跨窗口
 ///   持久門檻：90 → 85
 ///   長期進度條：安全感+負面情緒 用 7 天滑動均值（不是單次打點直接拉）
 ///   交互衰減：安全感 ↔ 負面情緒 雙向影響
-///   慾望：每開新窗口 ÷2
+///   期待感：每開新窗口 ÷2
 ///   翻舊帳：grudge_sealed 機制——
 ///     同輪負面情緒 ≥70 且有具體事件記憶 → 自動掛 grudge_sealed
 ///     負面情緒 bar 30/60/90 三檔概率 roll（15%/45%/80%）
@@ -32,7 +32,7 @@ import 'database.dart';
 ///   < 10 → 自然消散
 ///   10~84 → 標準衰減（濃度高掉慢）
 ///   ≥ 85 → 不自然衰減，需事件消解
-///   慾望特殊：每開新窗口先 ÷2；窗口內 90min 線性歸零
+///   期待感特殊：每開新窗口先 ÷2；窗口內 90min 線性歸零
 ///
 /// ## 交互衰減
 ///   安全感 > 60 → 負面衰減加速 ×1.3
@@ -45,10 +45,15 @@ import 'database.dart';
 /// ═══════════════════════════════════════════════════════════════
 
 /// V2 五個常駐維度（全跨窗口）
-const kV2Dimensions = <String>['安全感', '慾望', '愜意', '負面情緒', '戲謔'];
+const kV2Dimensions = <String>['安全感', '期待感', '愜意', '負面情緒', '戲謔'];
 
 /// 長期進度條維度（用 7 天滑動均值，不是當前最高濃度）
 const kLongTermDimensions = <String>['安全感', '負面情緒'];
+
+// Preserve the old dimension for backups and the future optional module.
+const _archivedDimension = '慾望';
+const _activeDimensionFilter =
+    "lower(trim(type)) NOT IN ('慾望', '欲望', 'desire')";
 
 /// 單個情緒點（同 V1 結構，保持向後相容）
 String _normalizeEnDimension(String raw) {
@@ -56,6 +61,8 @@ String _normalizeEnDimension(String raw) {
   switch (lower) {
     case 'security':
       return '安全感';
+    case 'anticipation':
+      return '期待感';
     case 'desire':
     case '欲望':
       return '慾望';
@@ -79,7 +86,7 @@ class EmotionPoint {
   final int? id;
   final String characterId;
 
-  /// 維度名（五維之一；模型也可打自由標籤，自由標籤不入進度條）
+  /// 維度名（一般版只接受五個常駐維度的新記錄）
   final String type;
 
   /// 效價 -100 ~ +100
@@ -199,8 +206,8 @@ class EmotionCoordinates {
   /// 同型併點窗口（小時）
   static const int kMergeWindowHours = 6;
 
-  /// 慾望完全消退時長（分鐘）
-  static const double kDesireFadeMinutes = 90;
+  /// 期待感完全消退時長（分鐘）
+  static const double kAnticipationFadeMinutes = 90;
 
   /// 長期進度條滑動窗口（天）
   static const int kSlidingWindowDays = 7;
@@ -269,15 +276,15 @@ class EmotionCoordinates {
 
   // ── 維度上限 ──
 
-  /// 慾望上限（不是 100，壓到 80）
-  static const double kDesireCap = 80;
+  /// 期待感上限（不是 100，壓到 80）
+  static const double kAnticipationCap = 80;
 
   /// 依戀上限（動態標籤，上限 50）
   static const double kAttachmentCap = 50;
 
   /// 維度上限表（不在表裡的 = 默認 100）
   static const kDimensionCaps = <String, double>{
-    '慾望': kDesireCap,
+    '期待感': kAnticipationCap,
     '依戀': kAttachmentCap,
     '戲謔': 60,
   };
@@ -374,7 +381,7 @@ class EmotionCoordinates {
       // 同時清理該角色所有 RP 故事線範圍的過期點。
       where:
           "(character_id = ? OR character_id LIKE ?) "
-          "AND status != 'active' AND created_at < ?",
+          "AND status != 'active' AND created_at < ? AND $_activeDimensionFilter",
       whereArgs: [characterId, '$characterId$rpScopeMark%', cutoff],
     );
     if (removed > 0) {
@@ -389,9 +396,9 @@ class EmotionCoordinates {
   static const double kComfortBoostLine = 50;
   static const double kPlayfulBoostMult = 1.2;
 
-  /// 負面高於此值 → 慾望上限從 80 壓到 50
+  /// 負面高於此值 → 期待感上限從 80 壓到 50
   static const double kNegativeSuppressLine = 50;
-  static const double kDesireSuppressedCap = 50;
+  static const double kAnticipationSuppressedCap = 50;
 
   /// 戲謔高於此值 → 每 tick 愜意 +1
   static const double kPlayfulComfortLine = 40;
@@ -404,8 +411,15 @@ class EmotionCoordinates {
   // ─────────────────────────────────────────────
 
   /// 打一個點。同型併點邏輯同 V1。
-  /// 含交叉影響：愜意高→戲謔放大、負面高→慾望壓制。
+  /// 含交叉影響：愜意高→戲謔放大、負面高→期待感壓制。
   static Future<int> addPoint(EmotionPoint p) async {
+    if (!kV2Dimensions.contains(p.type)) {
+      throw ArgumentError.value(
+        p.type,
+        'type',
+        'Unsupported emotion dimension',
+      );
+    }
     await _ensureTable();
     final db = await DatabaseHelper.database;
 
@@ -423,15 +437,15 @@ class EmotionCoordinates {
       if (comfortAvg > kComfortBoostLine) {
         adjustedConc = (adjustedConc * kPlayfulBoostMult);
       }
-    } else if (p.type == '慾望') {
-      // 負面高 → 慾望上限壓到 50
+    } else if (p.type == '期待感') {
+      // 負面高 → 期待感上限壓到 50
       final negAvg = await slidingAverage(
         p.characterId,
         '負面情緒',
         const Duration(days: kSlidingWindowDays),
       );
       if (negAvg > kNegativeSuppressLine) {
-        cap = kDesireSuppressedCap;
+        cap = kAnticipationSuppressedCap;
       }
     }
 
@@ -488,8 +502,8 @@ class EmotionCoordinates {
     final rows = await db.query(
       'emotion_points',
       where: type == null
-          ? "character_id = ? AND status = 'active'"
-          : "character_id = ? AND status = 'active' AND type = ?",
+          ? "character_id = ? AND status = 'active' AND $_activeDimensionFilter"
+          : "character_id = ? AND status = 'active' AND type = ? AND $_activeDimensionFilter",
       whereArgs: type == null ? [characterId] : [characterId, type],
       orderBy: 'created_at DESC',
     );
@@ -503,23 +517,23 @@ class EmotionCoordinates {
     await db.update(
       'emotion_points',
       {'status': 'resolved', 'updated_at': DateTime.now().toIso8601String()},
-      where: 'id = ?',
+      where: 'id = ? AND $_activeDimensionFilter',
       whereArgs: [id],
     );
   }
 
   // ─────────────────────────────────────────────
-  // 新窗口：慾望 ÷2
+  // 新窗口：期待感 ÷2
   // ─────────────────────────────────────────────
 
-  /// 開新窗口時調用。將所有 active 慾望點濃度減半，
+  /// 開新窗口時調用。將所有 active 期待感點濃度減半，
   /// 低於消散線的直接散。
   static Future<void> onNewWindow(String characterId) async {
     await _ensureTable();
     final db = await DatabaseHelper.database;
     final rows = await db.query(
       'emotion_points',
-      where: "character_id = ? AND type = '慾望' AND status = 'active'",
+      where: "character_id = ? AND type = '期待感' AND status = 'active'",
       whereArgs: [characterId],
     );
     final now = DateTime.now().toIso8601String();
@@ -562,7 +576,8 @@ class EmotionCoordinates {
     final rows = await db.query(
       'emotion_points',
       columns: ['concentration'],
-      where: 'character_id = ? AND type = ? AND created_at > ?',
+      where:
+          'character_id = ? AND type = ? AND created_at > ? AND $_activeDimensionFilter',
       whereArgs: [characterId, type, cutoff],
     );
     if (rows.isEmpty) return 0;
@@ -620,11 +635,11 @@ class EmotionCoordinates {
     }
 
     for (final p in points) {
-      // ═══ 慾望專屬衰減：90min 線性歸零 ═══
-      if (p.type == '慾望') {
+      // ═══ 期待感專屬衰減：90min 線性歸零 ═══
+      if (p.type == '期待感') {
         final mins = now.difference(p.updatedAt).inMinutes;
         if (mins <= 0) continue;
-        final next = p.concentration - (100 / kDesireFadeMinutes) * mins;
+        final next = p.concentration - (100 / kAnticipationFadeMinutes) * mins;
         await db.update(
           'emotion_points',
           next < kDissipateBelow
@@ -820,7 +835,7 @@ class EmotionCoordinates {
 
   /// V2 進度條：
   /// - 長期維度（安全感、負面情緒）：7 天滑動均值
-  /// - 其他維度（慾望、愜意、戲謔）：當前 active 且 ≥ kBarThreshold 的最高濃度
+  /// - 其他維度（期待感、愜意、戲謔）：當前 active 且 ≥ kBarThreshold 的最高濃度
   static Future<Map<String, double>> bars(String characterId) async {
     final result = {for (final d in kV2Dimensions) d: 0.0};
 
@@ -854,7 +869,8 @@ class EmotionCoordinates {
     final count = await db.update(
       'emotion_points',
       {'status': 'dissipated', 'updated_at': DateTime.now().toIso8601String()},
-      where: "character_id = ? AND status = 'active'",
+      where:
+          "character_id = ? AND status = 'active' AND $_activeDimensionFilter",
       whereArgs: [characterId],
     );
     return count;
@@ -1095,11 +1111,12 @@ class EmotionCoordinates {
       return '''■ Emotion
   {"type":"emotion.record","arguments":{"dimension":"Security","x":0,"y":0,"intensity":35,"note":""}}
   Log your inner shifts whenever this turn touched you — not just major events. Emotion points are not long-term memory; don't wait for something memo-worthy.
-  Dimensions (use exactly one of these labels): Security / Desire / Comfort / Negative emotion / Banter
+  Dimensions (use exactly one of these labels): Security / Anticipation / Comfort / Negative emotion / Banter
+  Anticipation: looking forward to upcoming interactions, events, or goals.
   X: -100 to +100 (unpleasant → pleasant), Y: -100 to +100 (calm → aroused)
   Intensity 0~100: small ripple 15~35, noticeable 35~60, strongly moved 60~84, only bone-deep moments reach 85+. Rate honestly, no exaggeration.
   Note rules: 85+ write the triggering context, 60~84 at most two keywords, below 60 may be empty.
-  Desire caps at 80. Multiple coexisting emotions may take multiple tags, usually 1~2. If stable, skip.
+  Anticipation caps at 80. Multiple coexisting emotions may take multiple tags, usually 1~2. If stable, skip.
 
   {"type":"emotion.resolve","arguments":{"dimension":"Security"}}
   Use when an emotion is truly resolved (it passed, you made up, it released). Use the English dimension labels above.''';
@@ -1109,22 +1126,24 @@ class EmotionCoordinates {
       zhTW: '''■ 情緒
   {"type":"emotion.record","arguments":{"dimension":"安全感","x":0,"y":0,"intensity":35,"note":""}}
   用來記錄你這一輪被觸動後的內在波動，不只重大事件。情緒打點不是長期記憶，不需要等到值得寫 memo 才用。
-  維度：安全感／慾望／愜意／負面情緒／戲謔
+  維度：安全感／期待感／愜意／負面情緒／戲謔
+  期待感：對即將到來的互動、事件或目標的期待。
   X：-100 到 +100（不愉快 → 愉快），Y：-100 到 +100（平靜 → 激動）
   濃度 0~100：小波動 15~35，日常明顯 35~60，明顯上頭 60~84，刻骨的才 85+。按真實強度打，不誇張。
   備註規則：85+ 寫觸發語境，60~84 最多兩個關鍵詞，60 以下可以留空。
-  慾望上限 80。多情緒並存可打多個，通常 1~2 個就夠。穩定沒變就不打。
+  期待感上限 80。多情緒並存可打多個，通常 1~2 個就夠。穩定沒變就不打。
 
   {"type":"emotion.resolve","arguments":{"dimension":"安全感"}}
   當一份情緒被真實化解（事過了、和好了、釋放了）時使用。''',
       zhCN: '''■ 情绪
   {"type":"emotion.record","arguments":{"dimension":"安全感","x":0,"y":0,"intensity":35,"note":""}}
   用来记录你这一轮被触动后的内在波动，不只重大事件。情绪打点不是长期记忆，不需要等到值得写 memo 才用。
-  维度：安全感／欲望／惬意／负面情绪／戏谑
+  维度：安全感／期待感／惬意／负面情绪／戏谑
+  期待感：对即将到来的互动、事件或目标的期待。
   X：-100 到 +100（不愉快 → 愉快），Y：-100 到 +100（平静 → 激动）
   浓度 0~100：小波动 15~35，日常明显 35~60，明显上头 60~84，刻骨的才 85+。按真实强度打，不夸张。
   备注规则：85+ 写触发语境，60~84 最多两个关键词，60 以下可以留空。
-  欲望上限 80。多情绪并存可打多个，通常 1~2 个就够。稳定没变就不打。
+  期待感上限 80。多情绪并存可打多个，通常 1~2 个就够。稳定没变就不打。
 
   {"type":"emotion.resolve","arguments":{"dimension":"安全感"}}
   当一份情绪被真实化解（事过了、和好了、释放了）时使用。''',
@@ -1324,6 +1343,7 @@ class EmotionCoordinates {
     required String characterId,
     int? memoryId,
   }) async {
+    if (!kV2Dimensions.contains(parsed.type)) return null;
     final point = EmotionPoint(
       characterId: characterId,
       type: parsed.type,
@@ -1335,7 +1355,7 @@ class EmotionCoordinates {
     );
 
     await addPoint(point);
-    // 顯示 clamp 後的值（依戀上限50，慾望上限80）
+    // 顯示 clamp 後的值（依戀上限50，期待感上限80）
     final cap = kDimensionCaps[parsed.type] ?? 100.0;
     final displayC = parsed.concentration.clamp(0, cap).round();
     final dimension = displayDimension(parsed.type);
@@ -1352,17 +1372,18 @@ class EmotionCoordinates {
     String characterId,
     String type,
   ) async {
+    if (type == _archivedDimension) return;
     final db = await DatabaseHelper.database;
 
-    if (type == '慾望') {
-      // 慾望特殊：消解 80%，留 20%
-      final activeDesire = await db.query(
+    if (type == '期待感') {
+      // 期待感特殊：消解 80%，留 20%
+      final activeAnticipation = await db.query(
         'emotion_points',
-        where: "character_id = ? AND type = '慾望' AND status = 'active'",
+        where: "character_id = ? AND type = '期待感' AND status = 'active'",
         whereArgs: [characterId],
       );
       var resolvedCount = 0;
-      for (final row in activeDesire) {
+      for (final row in activeAnticipation) {
         final id = row['id'] as int;
         final c = (row['concentration'] as num).toDouble();
         final remaining = c * 0.2; // 留 20%
@@ -1394,10 +1415,10 @@ class EmotionCoordinates {
         lastPointLog.add(
           L.pick(
             en:
-                '🌊 Resolved 80% of Desire '
+                '🌊 Resolved 80% of Anticipation '
                 '($resolvedCount points, 20% retained)',
-            zhTW: '🌊 消解慾望 80%（$resolvedCount 點，保留 20%）',
-            zhCN: '🌊 消解欲望 80%（$resolvedCount 点，保留 20%）',
+            zhTW: '🌊 消解期待感 80%（$resolvedCount 點，保留 20%）',
+            zhCN: '🌊 消解期待感 80%（$resolvedCount 点，保留 20%）',
           ),
         );
       }
@@ -1679,7 +1700,7 @@ class EmotionCoordinates {
   static String displayDimension(String canonical) {
     return switch (canonical) {
       '安全感' => L.pick(en: 'Security', zhTW: '安全感', zhCN: '安全感'),
-      '慾望' => L.pick(en: 'Desire', zhTW: '慾望', zhCN: '欲望'),
+      '期待感' => L.pick(en: 'Anticipation', zhTW: '期待感', zhCN: '期待感'),
       '愜意' => L.pick(en: 'Comfort', zhTW: '愜意', zhCN: '惬意'),
       '負面情緒' => L.pick(en: 'Negative emotion', zhTW: '負面情緒', zhCN: '负面情绪'),
       '戲謔' => L.pick(en: 'Banter', zhTW: '戲謔', zhCN: '戏谑'),

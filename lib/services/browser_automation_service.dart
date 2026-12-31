@@ -131,12 +131,24 @@ final class BrowserAutomationSession {
   BrowserAutomationSession(this.initialUrl);
 
   final Uri initialUrl;
-  final Completer<BrowserPageController> _ready =
-      Completer<BrowserPageController>();
+  final Completer<BrowserPageController?> _ready =
+      Completer<BrowserPageController?>();
+  final Completer<void> _closedSignal = Completer<void>();
   BrowserPageController? _controller;
+  Future<void> Function()? _closePage;
+  bool _loadFailed = false;
   bool _closed = false;
 
   bool get isClosed => _closed;
+  Future<void> get whenClosed => _closedSignal.future;
+
+  void registerPageCloser(Future<void> Function() closePage) {
+    if (_closed) {
+      unawaited(closePage());
+    } else {
+      _closePage = closePage;
+    }
+  }
 
   void attach(BrowserPageController controller) {
     if (_closed) {
@@ -147,23 +159,52 @@ final class BrowserAutomationSession {
     if (!_ready.isCompleted) _ready.complete(controller);
   }
 
+  void failLoad() {
+    if (_ready.isCompleted) return;
+    _loadFailed = true;
+    _ready.complete(null);
+  }
+
   void detach(BrowserPageController controller) {
     if (identical(_controller, controller)) _controller = null;
-    _closed = true;
-    if (!_ready.isCompleted) {
-      _ready.completeError(StateError('Browser closed before it was ready.'));
-    }
+    _markClosed();
+    _closePage = null;
   }
 
   Future<BrowserPageController> controller() async {
-    if (_closed) throw StateError('Browser session is closed.');
-    return _controller ?? _ready.future;
+    final controller = _controller ?? await _ready.future;
+    if (_loadFailed && !_closed) {
+      throw ToolReportedException(
+        safeMessage: 'Browser page could not be loaded.',
+        domainCode: 'browser.load_failed',
+      );
+    }
+    if (_closed || controller == null) throw const ToolCancelledException();
+    return controller;
+  }
+
+  Future<T> untilClosed<T>(Future<T> operation) => Future.any<T>([
+    operation,
+    _closedSignal.future.then<T>((_) => throw const ToolCancelledException()),
+  ]);
+
+  void _markClosed() {
+    if (_closed) return;
+    _closed = true;
+    if (!_ready.isCompleted) _ready.complete(null);
+    _closedSignal.complete();
   }
 
   Future<void> close() async {
     if (_closed) return;
-    _closed = true;
-    await _controller?.close();
+    _markClosed();
+    final closePage = _closePage;
+    _closePage = null;
+    if (closePage != null) {
+      await closePage();
+    } else {
+      await _controller?.close();
+    }
   }
 }
 
@@ -177,45 +218,99 @@ final class BrowserAutomationService {
   final BrowserSessionLauncher _launchSession;
   BrowserAutomationSession? _activeSession;
 
+  static const pageLoadTimeout = Duration(seconds: 60);
+  static const operationTimeout = Duration(seconds: 15);
+  static const loadTimeoutCode = 'browser.load_timeout';
+  static const operationTimeoutCode = 'browser.operation_timeout';
+
   bool get hasActiveSession => _activeSession?.isClosed == false;
 
-  Future<BrowserObservation> execute(BrowserActionRequest request) async {
-    if (request.kind == BrowserActionKind.open) {
-      await _activeSession?.close();
-      final session = BrowserAutomationSession(request.url!);
-      _activeSession = session;
-      await _launchSession(session);
-      return (await session.controller()).inspect();
-    }
-    final session = _activeSession;
+  Future<BrowserObservation> execute(
+    BrowserActionRequest request, {
+    ToolCancellationToken? cancellationToken,
+  }) async {
+    cancellationToken?.throwIfCancelled();
+    final opening = request.kind == BrowserActionKind.open;
+    final previous = _activeSession;
+    final session = opening ? BrowserAutomationSession(request.url!) : previous;
     if (session == null || session.isClosed) {
       throw const ToolInputException(
         'Open a browser page before using browser.act.',
       );
     }
-    final controller = await session.controller();
-    return switch (request.kind) {
-      BrowserActionKind.inspect => controller.inspect(),
-      BrowserActionKind.tap => controller.tap(request.element!),
-      BrowserActionKind.type => controller.type(
-        request.element!,
-        request.text!,
-      ),
-      BrowserActionKind.scroll => controller.scroll(request.direction!),
-      BrowserActionKind.back => controller.back(),
-      BrowserActionKind.screenshot => controller.screenshot(),
-      BrowserActionKind.finish => _finish(session),
-      BrowserActionKind.open => throw StateError('Handled above.'),
-    };
+    if (opening) {
+      _activeSession = session;
+      unawaited(
+        session.whenClosed.then((_) {
+          if (identical(_activeSession, session)) _activeSession = null;
+        }),
+      );
+    }
+    final unlink = cancellationToken?.addListener((_) {
+      unawaited(_closeSession(session));
+    });
+    var waitingForPage = opening;
+    try {
+      if (opening) {
+        await session
+            .untilClosed(() async {
+              await previous?.close();
+              if (session.isClosed) throw const ToolCancelledException();
+              await _launchSession(session);
+              return session.controller();
+            }())
+            .timeout(pageLoadTimeout);
+        waitingForPage = false;
+      }
+      if (request.kind == BrowserActionKind.finish) {
+        return await _finish(session);
+      }
+      return await session
+          .untilClosed(() async {
+            final controller = await session.controller();
+            cancellationToken?.throwIfCancelled();
+            return switch (request.kind) {
+              BrowserActionKind.open ||
+              BrowserActionKind.inspect => controller.inspect(),
+              BrowserActionKind.tap => controller.tap(request.element!),
+              BrowserActionKind.type => controller.type(
+                request.element!,
+                request.text!,
+              ),
+              BrowserActionKind.scroll => controller.scroll(request.direction!),
+              BrowserActionKind.back => controller.back(),
+              BrowserActionKind.screenshot => controller.screenshot(),
+              BrowserActionKind.finish => throw StateError('Handled above.'),
+            };
+          }())
+          .timeout(operationTimeout);
+    } on TimeoutException {
+      await _closeSession(session);
+      throw ToolTimeoutException(
+        message: waitingForPage
+            ? 'Browser page loading timed out.'
+            : 'Browser operation timed out.',
+        domainCode: waitingForPage ? loadTimeoutCode : operationTimeoutCode,
+      );
+    } on ToolReportedException {
+      await _closeSession(session);
+      rethrow;
+    } finally {
+      unlink?.call();
+    }
   }
 
   Future<BrowserObservation> _finish(BrowserAutomationSession session) async {
-    await session.close();
-    if (identical(_activeSession, session)) _activeSession = null;
+    await _closeSession(session);
     return const BrowserObservation(
       evidence: 'The controlled browser session is finished.',
       finished: true,
     );
+  }
+
+  Future<void> _closeSession(BrowserAutomationSession session) async {
+    if (identical(_activeSession, session)) _activeSession = null;
+    await session.close();
   }
 
   Future<void> close() async {
@@ -225,7 +320,8 @@ final class BrowserAutomationService {
   }
 }
 
-typedef BrowserOpenPermission = Future<bool> Function(Uri url);
+typedef BrowserOpenPermission =
+    Future<bool> Function(Uri url, ToolCancellationToken cancellationToken);
 
 final class BrowserToolBridge {
   BrowserToolBridge({
@@ -242,7 +338,8 @@ final class BrowserToolBridge {
     name: toolName,
     description: 'Operate one visible, isolated public HTTPS webpage.',
     permission: ToolPermissionRequirement.network,
-    timeout: const Duration(seconds: 25),
+    timeout: const Duration(seconds: 80),
+    timeoutStartsAfterPermission: true,
     validateArguments: (arguments) {
       try {
         BrowserActionRequest.parse(arguments);
@@ -254,7 +351,10 @@ final class BrowserToolBridge {
     liveHandler: (call, context, cancellationToken) async {
       cancellationToken.throwIfCancelled();
       final request = BrowserActionRequest.parse(call.arguments);
-      final result = await service.execute(request);
+      final result = await service.execute(
+        request,
+        cancellationToken: cancellationToken,
+      );
       cancellationToken.throwIfCancelled();
       return result;
     },
@@ -272,7 +372,13 @@ final class BrowserToolBridge {
     }
     final request = BrowserActionRequest.parse(call.arguments);
     if (request.kind == BrowserActionKind.open) {
-      return await _confirmOpen(request.url!)
+      final confirmed = await Future.any<bool>([
+        _confirmOpen(request.url!, cancellationToken),
+        cancellationToken.whenCancelled.then<bool>(
+          (reason) => throw ToolCancelledException(reason),
+        ),
+      ]);
+      return confirmed
           ? ToolPermissionDecision.allow
           : ToolPermissionDecision.deny;
     }

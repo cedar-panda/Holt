@@ -125,6 +125,7 @@ flutter:
     - assets/asr_zh/
     - THIRD_PARTY_NOTICES.md
     - PRIVACY.md
+    - assets/legal/
     - third_party/licenses/lora/OFL.txt
     - third_party/licenses/lxgw-wenkai-tc/OFL.txt
     - third_party/licenses/cormorant-garamond/OFL.txt

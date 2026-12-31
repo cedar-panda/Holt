@@ -23,6 +23,7 @@ import 'model_cost_policy.dart';
 import 'portable_backup_bundle.dart';
 import 'sync_diff.dart';
 import '../utils/app_directories.dart';
+import 'settings/user_settings.dart';
 
 class LegacyExportStats {
   final int fileCount;
@@ -229,6 +230,10 @@ class BackupService {
   static bool _isDeviceLocalPreferenceKey(String key) {
     final k = key.toLowerCase();
     if (k == 'voice_download_dir') return true;
+    if (k == UserSettings.ageEligibilityPreferenceKey ||
+        k == UserSettings.legalConsentPreferenceKey) {
+      return true;
+    }
     if (k == syncLocalGenerationSeenPreferenceKey) return true;
     if (k == syncLastAtPreferenceKey) return true;
     // 保活運行時狀態整族排除：keepalive_cached_messages /

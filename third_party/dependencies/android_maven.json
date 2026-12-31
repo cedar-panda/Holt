@@ -2,7 +2,7 @@
   "schema_version": 1,
   "source_report": "build/app/outputs/sdk-dependencies/release/sdkDependencies.txt",
   "source_report_sha256": "c96e671c05cb3bc5566fb180552d41ae56232bae2e7763ecbc8dd7182d9e13e5",
-  "source_report_mtime_utc": "2026-12-24T13:16:14Z",
+  "source_report_mtime_utc": "2026-12-31T12:47:04Z",
   "stale_against_pubspec_lock": false,
   "component_count": 167,
   "components": [

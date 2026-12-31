@@ -28,6 +28,7 @@ import 'services/reply_notification_service.dart';
 import 'memory/emotion_coordinates.dart';
 import 'screens/splash_screen.dart';
 import 'screens/initial_setup_screen.dart';
+import 'screens/age_eligibility_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/api_settings_screen.dart';
@@ -197,16 +198,21 @@ Future<void> _initializeAfterFirstFrame() async {
 
   // 讀取界面語言
   await _startupStep('locale', L.load);
-  await _startupStep(
-    'reply notifications',
-    ReplyNotificationService.initialize,
-  );
 
   // iOS 更新後資料容器 UUID 可能改變；檔案仍在時重接舊頭像路徑。
   await _startupStep(
     'avatar paths',
     AvatarImagePathService.repairStoredPaths,
     timeout: const Duration(seconds: 15),
+  );
+
+  // No model-related startup work or notification/deep-link navigation before
+  // the installation has confirmed adult eligibility.
+  await SplashScreen.finished;
+  if (!await UserSettings.canUseHolt()) return;
+  await _startupStep(
+    'reply notifications',
+    ReplyNotificationService.initialize,
   );
 
   await _startupStep(
@@ -364,9 +370,11 @@ class _YanciAppState extends State<YanciApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     // X OAuth2 回調 deep link（web 無此需求）
     if (!kIsWeb) {
-      _linkSub = AppLinks().uriLinkStream.listen((uri) {
+      _linkSub = AppLinks().uriLinkStream.listen((uri) async {
         if (uri.scheme == 'holt' && uri.host == 'x-callback') {
-          XPostService.handleCallback(uri);
+          if (await UserSettings.canUseHolt()) {
+            XPostService.handleCallback(uri);
+          }
         } else if (uri.scheme == 'holt' && uri.host == 'sync') {
           try {
             LocalDeviceSyncService.parseSyncUri(uri);
@@ -381,6 +389,7 @@ class _YanciAppState extends State<YanciApp> with WidgetsBindingObserver {
 
   Future<void> _openSyncLink(Uri uri) async {
     await SplashScreen.finished;
+    if (!await UserSettings.canUseHolt()) return;
     final replaced = await rootNavigatorKey.currentState?.push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => LocalDeviceSyncScreen(initialLink: uri),
@@ -448,6 +457,7 @@ class _YanciAppState extends State<YanciApp> with WidgetsBindingObserver {
         initialRoute: '/',
         routes: {
           '/': (context) => const SplashScreen(),
+          '/age_eligibility': (context) => const AgeEligibilityScreen(),
           '/initial_setup': (context) => const InitialSetupScreen(),
           '/home': (context) => const HomeScreen(),
           '/api_settings': (context) => const ApiSettingsScreen(),
