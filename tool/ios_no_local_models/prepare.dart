@@ -41,6 +41,8 @@ Future<void> main() async {
     'LICENSE',
     'THIRD_PARTY_NOTICES.md',
     'PRIVACY.md',
+    'PRIVACY.zh-TW.md',
+    'PRIVACY.zh-CN.md',
   ]) {
     final source = File('${root.path}/$name');
     if (await source.exists()) {

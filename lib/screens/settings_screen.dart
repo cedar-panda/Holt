@@ -397,7 +397,11 @@ class _SettingsSectionBodyState extends State<SettingsSectionBody> {
           icon: Icons.privacy_tip_outlined,
           label: L.pick(en: 'Privacy', zhTW: '隱私說明'),
           onTap: () => _showBundledDocument(
-            'PRIVACY.md',
+            L.pick(
+              en: 'PRIVACY.md',
+              zhTW: 'PRIVACY.zh-TW.md',
+              zhCN: 'PRIVACY.zh-CN.md',
+            ),
             L.pick(en: 'Privacy', zhTW: '隱私說明'),
           ),
         ),

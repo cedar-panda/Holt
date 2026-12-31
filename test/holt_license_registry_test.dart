@@ -45,6 +45,12 @@ void main() {
       expect(notices, contains('Maven-EMBEDDED-NOTICES.txt'));
       expect(privacy, contains('ML Kit'));
       expect(privacy, contains('usage and diagnostic information'));
+      for (final locale in ['zh-TW', 'zh-CN']) {
+        expect(
+          await rootBundle.loadString('PRIVACY.$locale.md'),
+          contains('ML Kit'),
+        );
+      }
     },
   );
 

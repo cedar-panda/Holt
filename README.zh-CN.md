@@ -15,7 +15,7 @@ Holt 的 Android 与 iOS 版本仅供年满 18 岁者使用，使用前须在本
   <a href="README.md">English</a> ·
   <a href="README.zh-TW.md">繁體中文</a> ·
   <strong>简体中文</strong> ·
-  <a href="PRIVACY.md">隐私说明</a> ·
+  <a href="PRIVACY.zh-CN.md">隐私说明</a> ·
   <a href="SECURITY.md">安全政策</a> ·
   <a href="THIRD_PARTY_NOTICES.md">第三方授权声明</a>
 </p>
@@ -136,7 +136,7 @@ flutter build apk --release
 
 ## 数据与网络行为
 
-对话记录与 App 设置全部存储于本机。除明确要求下载的模型／文件与隐私说明中披露的平台集成及 SDK 联网外，网络请求仅发送至用户自行设置的供应商或端点。公开的 OpenAI-compatible 端点强制要求 HTTPS；仅 localhost 与局域网模型服务器允许明文 HTTP。详情见 [PRIVACY.md](PRIVACY.md)。
+对话记录与 App 设置全部存储于本机。除明确要求下载的模型／文件与隐私说明中披露的平台集成及 SDK 联网外，网络请求仅发送至用户自行设置的供应商或端点。公开的 OpenAI-compatible 端点强制要求 HTTPS；仅 localhost 与局域网模型服务器允许明文 HTTP。详情见 [PRIVACY.zh-CN.md](PRIVACY.zh-CN.md)。
 
 变更显示产品名称不会影响 Android Application ID 或备份数据格式。新版便携导出皆以用户密码加密；旧版 JSON 与 `.holt.zip` 备份仍保持兼容导入。
 
