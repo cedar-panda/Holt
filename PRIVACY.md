@@ -72,10 +72,12 @@ and the [Google Privacy Policy](https://policies.google.com/privacy).
 ### Optional weather sense
 
 Weather sense is disabled by default. When enabled, Holt requests approximate
-location and uses it to look up current conditions. On Android, and on iPhone
-when Apple WeatherKit is unavailable, coordinates rounded to two decimal
-places are sent to Open-Meteo. The chat model receives only the resulting
-conditions, never a place name or coordinates.
+location and uses it to look up current conditions. On iPhone, the location is
+sent to Apple WeatherKit first. On Android, and on iPhone when WeatherKit is
+unavailable, coordinates rounded to two decimal places are sent to Open-Meteo.
+The resulting conditions (weather, temperature, humidity and wind) are included
+in the prompt and sent to the chat model's provider. A place name or coordinates
+are never included.
 
 ### Optional body sense (iOS)
 

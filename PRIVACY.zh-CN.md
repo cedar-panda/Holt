@@ -32,7 +32,7 @@ ML Kit 是 Google 的 SDK，有自己的条款与隐私做法。它可能连接�
 
 ### 天气感知（可选）
 
-天气感知默认关闭。开启后，Holt 会请求大概位置，用来查询当下天气。在 Android 上，以及 iPhone 无法使用 Apple WeatherKit 时，会把四舍五入至小数点后两位的坐标发送至 Open-Meteo。聊天模型只会收到天气状况，不会收到地名或坐标。
+天气感知默认关闭。开启后，Holt 会请求大概位置，用来查询当下天气。iPhone 会先将位置发送至 Apple WeatherKit；在 Android 上，以及 iPhone 无法使用 WeatherKit 时，会把四舍五入至小数点后两位的坐标发送至 Open-Meteo。查到的天气、气温、湿度与风况会放进提示词，发送至聊天模型的供应商，其中不含地名或坐标。
 
 ### 身体感知（可选，仅 iOS）
 
