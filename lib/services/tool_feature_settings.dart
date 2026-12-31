@@ -17,7 +17,7 @@ class ToolFeatureState {
     this.memoryEnabled = true,
     this.emotionEnabled = true,
     this.bioclockEnabled = true,
-    this.webSearchEnabled = true,
+    this.webSearchEnabled = false,
     this.stickersEnabled = true,
     this.voiceStripEnabled = true,
     this.voiceCallEnabled = true,

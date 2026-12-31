@@ -26,9 +26,9 @@ void main() {
   tearDown(() => secureStorage.uninstall());
 
   test(
-    'web search defaults are enabled in developer preview and bounded',
+    'web search is off by default and its limits are bounded',
     () async {
-      expect(await WebSearchSettings.getEnabled(), isTrue);
+      expect(await WebSearchSettings.getEnabled(), isFalse);
       expect(await WebSearchSettings.getMode(), WebSearchMode.auto);
       expect(
         await WebSearchSettings.getDailyProviderLaunchCap(),

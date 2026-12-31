@@ -134,6 +134,7 @@ void main() {
         state: const ToolFeatureState(
           imageGenerationEnabled: true,
           diaryEnabled: true,
+          webSearchEnabled: true,
           rpDailyLifeToolsEnabled: true,
         ),
       );

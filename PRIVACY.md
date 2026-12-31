@@ -91,7 +91,7 @@ mention the readings.
 
 ### Web search
 
-Web search is enabled by default and can be turned off in the feature settings.
+Web search is disabled by default and can be turned on in the feature settings.
 It runs only when a supported provider is configured. While it is enabled, the
 app executes detected web-search requests without asking before each search. The
 in-chat search activity shows the outgoing request and the selected providers.
