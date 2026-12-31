@@ -167,7 +167,11 @@ class ApiCompatibleProviderSettingsCard extends StatelessWidget {
                     )
                   : IconButton(
                       icon: const Icon(Icons.refresh, size: 18),
-                      tooltip: L.get('settings_model_refresh'),
+                      tooltip: L.pick(
+                        en: 'Refresh model list',
+                        zhTW: '重新整理模型清單',
+                        zhCN: '刷新模型列表',
+                      ),
                       onPressed: onFetchModels,
                     ),
             ),

@@ -350,7 +350,7 @@ class _GuideChatScreenState extends State<GuideChatScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(L.get('close')),
+            child: Text(L.pick(en: 'Close', zhTW: '關閉', zhCN: '关闭')),
           ),
         ],
       ),

@@ -1763,7 +1763,7 @@ class _ApiSettingsScreenState extends State<ApiSettingsScreen> {
                                 if (_provider == 'openrouter') ...[
                                   ApiProviderKeySettingsCard(
                                     controller: _apiKeyController,
-                                    hintText: L.get('settings_api_key_hint'),
+                                    hintText: 'OpenRouter API Key',
                                     obscureText: _obscureProviderKeys,
                                     isTesting: _isTestingApi,
                                     borderColor: _settingsBorderColor,
