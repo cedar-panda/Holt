@@ -9,20 +9,15 @@
   Bring your own API key · No backend server · Built to keep costs low
 </p>
 
-Holt's Android and iOS builds are intended for users aged 18 and above and require local age eligibility confirmation and agreement to the [Terms of use](assets/legal/terms.en.txt) and acknowledgment of the [Disclaimer](assets/legal/disclaimer.en.txt) before use.
+<div align="center">
 
-<p align="center">
-  <strong>English</strong> ·
-  <a href="README.zh-TW.md">繁體中文</a> ·
-  <a href="README.zh-CN.md">简体中文</a> ·
-  <a href="PRIVACY.md">Privacy Notes</a> ·
-  <a href="SECURITY.md">Security Policy</a> ·
-  <a href="THIRD_PARTY_NOTICES.md">Third-Party Notices</a>
-</p>
+**🔞 18+ Only · Holt's Android and iOS builds are intended for users aged 18 and above and require local age eligibility confirmation, agreement to the [Terms of use](assets/legal/terms.en.txt), and acknowledgment of the [Disclaimer](assets/legal/disclaimer.en.txt) before use.**
 
-<p align="center">
-  <a href="https://github.com/cedar-panda/Holt/releases/latest"><strong>📥 Download Android APK (v3.0.0 · Ready to use, bring your own API key)</strong></a>
-</p>
+**English** · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Privacy Notes](PRIVACY.md) · [Security Policy](SECURITY.md) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
+
+**[📥 Download Android APK (v3.0.0 · Ready to use, bring your own API key)](https://github.com/cedar-panda/Holt/releases/latest)**
+
+</div>
 
 ---
 

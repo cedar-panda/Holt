@@ -9,20 +9,15 @@
   API Key 需自备 · 不上传后端 · 尽可能帮你省钱
 </p>
 
-Holt 的 Android 与 iOS 版本仅供年满 18 岁者使用，使用前须在本机确认年龄资格、同意[使用条款](assets/legal/terms.zh-CN.txt)及阅读确认[免责声明](assets/legal/disclaimer.zh-CN.txt)。
+<div align="center">
 
-<p align="center">
-  <a href="README.md">English</a> ·
-  <a href="README.zh-TW.md">繁體中文</a> ·
-  <strong>简体中文</strong> ·
-  <a href="PRIVACY.zh-CN.md">隐私说明</a> ·
-  <a href="SECURITY.md">安全政策</a> ·
-  <a href="THIRD_PARTY_NOTICES.md">第三方授权声明</a>
-</p>
+**🔞 仅限 18 岁以上使用 · Holt 的 Android 与 iOS 版本仅供年满 18 岁者使用，使用前须在本机确认年龄资格、同意[使用条款](assets/legal/terms.zh-CN.txt)及阅读确认[免责声明](assets/legal/disclaimer.zh-CN.txt)。**
 
-<p align="center">
-  <a href="https://github.com/cedar-panda/Holt/releases/latest"><strong>📥 直接下载 Android 安装包（v3.0.0 · App 下载即用，API Key 需自备）</strong></a>
-</p>
+[English](README.md) · [繁體中文](README.zh-TW.md) · **简体中文** · [隐私说明](PRIVACY.zh-CN.md) · [安全政策](SECURITY.md) · [第三方授权声明](THIRD_PARTY_NOTICES.md)
+
+**[📥 直接下载 Android 安装包（v3.0.0 · App 下载即用，API Key 需自备）](https://github.com/cedar-panda/Holt/releases/latest)**
+
+</div>
 
 ---
 
