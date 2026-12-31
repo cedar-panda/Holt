@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../memory/database.dart';
@@ -42,6 +44,7 @@ class _CharacterSelfNotesPanelState extends State<CharacterSelfNotesPanel> {
   PageInkColors get ink => PageInk.of(context);
 
   final LatestRequestGate _loadGate = LatestRequestGate();
+  final ValueNotifier<int> _sheetRevision = ValueNotifier(0);
   List<String> _notes = const [];
   List<CharacterSelfNote> _records = const [];
   bool _loading = true;
@@ -57,7 +60,15 @@ class _CharacterSelfNotesPanelState extends State<CharacterSelfNotesPanel> {
   void initState() {
     super.initState();
     _collapsed = widget.initiallyCollapsed;
+    DatabaseHelper.selfNoteChanges.addListener(_onSelfNoteChanged);
     _load();
+  }
+
+  void _onSelfNoteChanged() {
+    if (DatabaseHelper.selfNoteChanges.value?.characterId ==
+        widget.characterId) {
+      unawaited(_load(showLoading: false));
+    }
   }
 
   @override
@@ -68,14 +79,16 @@ class _CharacterSelfNotesPanelState extends State<CharacterSelfNotesPanel> {
 
   @override
   void dispose() {
+    DatabaseHelper.selfNoteChanges.removeListener(_onSelfNoteChanged);
     _loadGate.invalidate();
+    _sheetRevision.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool showLoading = true}) async {
     final generation = _loadGate.begin();
     final characterId = widget.characterId;
-    if (mounted) setState(() => _loading = true);
+    if (mounted && showLoading) setState(() => _loading = true);
     final results = await Future.wait<Object>(<Future<Object>>[
       DatabaseHelper.getSelfNoteRecords(characterId),
       MemorySettings.getSelfNotesLongTermEnabled(),
@@ -93,16 +106,13 @@ class _CharacterSelfNotesPanelState extends State<CharacterSelfNotesPanel> {
       _injectionLimit = results[2] as int;
       _loading = false;
     });
+    _sheetRevision.value++;
   }
 
   String get _title =>
       L.pick(en: 'Secretly remembering you', zhTW: '偷偷記住你', zhCN: '偷偷记住你');
 
-  Future<void> _deleteNoteAt(
-    int index,
-    BuildContext sheetContext,
-    StateSetter setSheetState,
-  ) async {
+  Future<void> _deleteNoteAt(int index, BuildContext sheetContext) async {
     if (index < 0 || index >= _notes.length) return;
     final note = _notes[index];
     final confirmed = await showAdaptiveConfirm(
@@ -132,18 +142,10 @@ class _CharacterSelfNotesPanelState extends State<CharacterSelfNotesPanel> {
     await _load();
     if (_notes.isEmpty && sheetContext.mounted) {
       Navigator.of(sheetContext).pop();
-    } else if (sheetContext.mounted) {
-      // The sheet lives on its own route. Rebuilding only the page behind it
-      // leaves stale rows/icons visible and makes lock/delete look broken.
-      setSheetState(() {});
     }
   }
 
-  Future<void> _toggleLock(
-    int index,
-    BuildContext sheetContext,
-    StateSetter setSheetState,
-  ) async {
+  Future<void> _toggleLock(int index, BuildContext sheetContext) async {
     if (index < 0 || index >= _records.length) return;
     final note = _records[index];
     final updated = await DatabaseHelper.setSelfNoteLocked(
@@ -162,13 +164,16 @@ class _CharacterSelfNotesPanelState extends State<CharacterSelfNotesPanel> {
       );
       return;
     }
-    if (!mounted || !sheetContext.mounted) return;
     setState(() {
-      final next = List<CharacterSelfNote>.of(_records);
-      next[index] = note.copyWith(locked: !note.locked);
-      _records = next;
+      _records = [
+        for (final record in _records)
+          if (record.id == note.id)
+            record.copyWith(locked: !note.locked)
+          else
+            record,
+      ];
     });
-    setSheetState(() {});
+    _sheetRevision.value++;
   }
 
   Future<void> _showSource(
@@ -272,8 +277,9 @@ class _CharacterSelfNotesPanelState extends State<CharacterSelfNotesPanel> {
     _sheetPreset = backdrop?.preset;
     await showAdaptiveSheet<void>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setSheetState) => DraggableScrollableSheet(
+      builder: (context) => ValueListenableBuilder<int>(
+        valueListenable: _sheetRevision,
+        builder: (context, _, child) => DraggableScrollableSheet(
           expand: false,
           initialChildSize: 0.52,
           minChildSize: 0.32,
@@ -349,7 +355,7 @@ class _CharacterSelfNotesPanelState extends State<CharacterSelfNotesPanel> {
                               );
                               if (!mounted) return;
                               setState(() => _longTermEnabled = value);
-                              setSheetState(() {});
+                              _sheetRevision.value++;
                             },
                           ),
                         ],
@@ -389,7 +395,7 @@ class _CharacterSelfNotesPanelState extends State<CharacterSelfNotesPanel> {
                               );
                               if (!mounted) return;
                               setState(() => _injectionLimit = value);
-                              setSheetState(() {});
+                              _sheetRevision.value++;
                             },
                           ),
                         ],
@@ -461,8 +467,7 @@ class _CharacterSelfNotesPanelState extends State<CharacterSelfNotesPanel> {
                                   zhTW: '鎖定註記',
                                   zhCN: '锁定注记',
                                 ),
-                          onPressed: () =>
-                              _toggleLock(index, context, setSheetState),
+                          onPressed: () => _toggleLock(index, context),
                           icon: Icon(
                             _records[index].locked
                                 ? Icons.lock_rounded
@@ -484,8 +489,7 @@ class _CharacterSelfNotesPanelState extends State<CharacterSelfNotesPanel> {
                             zhTW: '刪除自我註記',
                             zhCN: '删除自我注记',
                           ),
-                          onPressed: () =>
-                              _deleteNoteAt(index, context, setSheetState),
+                          onPressed: () => _deleteNoteAt(index, context),
                           icon: const Icon(Icons.delete_outline_rounded),
                           iconSize: 18,
                           color: colors.secondary.withValues(alpha: 0.48),

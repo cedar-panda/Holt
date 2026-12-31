@@ -22,6 +22,7 @@ import '../local_model_service.dart';
 import '../locale_strings.dart';
 import '../reasoning_effort.dart';
 import 'memory_settings.dart';
+import 'user_settings.dart';
 import '../../models/context_mode.dart';
 
 /// 使用者尚未完成 API 來源設定。這類錯誤應由 UI 引導設定，不能當成
@@ -1430,6 +1431,15 @@ class ApiSettings {
     String? characterId,
     bool preserveCachedLocalModel = false,
   }) async {
+    if (!await UserSettings.canUseHolt()) {
+      throw ApiConfigException(
+        L.pick(
+          en: 'Confirm your eligibility before using a model.',
+          zhTW: '請先確認使用資格，再使用模型。',
+          zhCN: '请先确认使用资格，再使用模型。',
+        ),
+      );
+    }
     final provider = overrideProvider ?? await getApiProvider();
     final reasoningEffort = reasoningEffortOverride != null
         ? ReasoningEffort.normalize(reasoningEffortOverride)

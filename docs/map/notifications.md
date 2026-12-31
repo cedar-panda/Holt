@@ -11,6 +11,7 @@
 
 ## 誰寫入（檔案：函式）
 - 共用內容與平台分流：`lib/services/reply_notification_service.dart:ReplyNotificationService.notifyCompletion`
+- 通知導航服務在成年資格與當前版本條款同意後才初始化，`/age_eligibility` 不列為可開啟聊天窗口的頁面。
 - 開關與權限：`ReplyNotificationService.setEnabled`、`requestPermissionOnFirstSend`、`requestPermission`
 - 回覆完成點：`lib/screens/chat_screen_generation.dart:_sendMessageLocked`
 - Android 通知：`android/app/src/main/kotlin/com/yanci/holt/MainActivity.kt:showReplyCompletionNotification`

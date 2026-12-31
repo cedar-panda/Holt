@@ -31,8 +31,11 @@ void main() {
     expect(stopwatch.elapsed, lessThan(const Duration(seconds: 1)));
   });
 
-  testWidgets('reduced motion skips the splash business gate', (tester) async {
+  testWidgets('reduced motion opens home for an eligible user', (tester) async {
     SharedPreferences.setMockInitialValues({
+      UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+      UserSettings.legalConsentPreferenceKey:
+          UserSettings.currentLegalConsentVersion,
       'first_launch_language_version':
           UserSettings.currentFirstLaunchLanguageVersion,
       'initial_setup_version': UserSettings.currentInitialSetupVersion,
@@ -68,6 +71,9 @@ void main() {
       ]) {
     testWidgets('splash on Dec $day: $style, follows $follows', (tester) async {
       SharedPreferences.setMockInitialValues({
+        UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+        UserSettings.legalConsentPreferenceKey:
+            UserSettings.currentLegalConsentVersion,
         'first_launch_language_version':
             UserSettings.currentFirstLaunchLanguageVersion,
         'initial_setup_version': UserSettings.currentInitialSetupVersion,
@@ -108,6 +114,9 @@ void main() {
   ]) {
     testWidgets('New Year splash paints cleanly: $digits', (tester) async {
       SharedPreferences.setMockInitialValues({
+        UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+        UserSettings.legalConsentPreferenceKey:
+            UserSettings.currentLegalConsentVersion,
         'first_launch_language_version':
             UserSettings.currentFirstLaunchLanguageVersion,
         'initial_setup_version': UserSettings.currentInitialSetupVersion,
@@ -169,6 +178,9 @@ void main() {
         for (var day = 1; day <= 365; day++) DateTime(2027, 1, day),
       ].firstWhere((date) => SolarTerm.startingOn(date) == term);
       SharedPreferences.setMockInitialValues({
+        UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+        UserSettings.legalConsentPreferenceKey:
+            UserSettings.currentLegalConsentVersion,
         'first_launch_language_version':
             UserSettings.currentFirstLaunchLanguageVersion,
         'initial_setup_version': UserSettings.currentInitialSetupVersion,
@@ -192,6 +204,9 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
+      UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+      UserSettings.legalConsentPreferenceKey:
+          UserSettings.currentLegalConsentVersion,
       'first_launch_language_version':
           UserSettings.currentFirstLaunchLanguageVersion,
       'initial_setup_version': UserSettings.currentInitialSetupVersion,
@@ -284,6 +299,9 @@ void main() {
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({
+        UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+        UserSettings.legalConsentPreferenceKey:
+            UserSettings.currentLegalConsentVersion,
         'first_launch_language_version':
             UserSettings.currentFirstLaunchLanguageVersion,
         'initial_setup_version': UserSettings.currentInitialSetupVersion,
@@ -356,6 +374,9 @@ void main() {
   ) async {
     Future<Offset> otterAt(String style) async {
       SharedPreferences.setMockInitialValues({
+        UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+        UserSettings.legalConsentPreferenceKey:
+            UserSettings.currentLegalConsentVersion,
         'first_launch_language_version':
             UserSettings.currentFirstLaunchLanguageVersion,
         'initial_setup_version': UserSettings.currentInitialSetupVersion,
@@ -391,6 +412,9 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
+      UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+      UserSettings.legalConsentPreferenceKey:
+          UserSettings.currentLegalConsentVersion,
       'first_launch_language_version':
           UserSettings.currentFirstLaunchLanguageVersion,
       'initial_setup_version': UserSettings.currentInitialSetupVersion,

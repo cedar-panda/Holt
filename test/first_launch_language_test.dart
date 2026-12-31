@@ -72,7 +72,7 @@ void main() {
             ).copyWith(textScaler: const TextScaler.linear(1.3)),
             child: const SplashScreen(),
           ),
-          '/initial_setup': (_) => const Text('setup-ready'),
+          '/age_eligibility': (_) => const Text('age-ready'),
           '/home': (_) => const Text('home-ready'),
         },
       ),
@@ -95,7 +95,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('setup-ready'), findsOneWidget);
+    expect(find.text('age-ready'), findsOneWidget);
     expect(L.locale, 'zh_TW');
     expect(await UserSettings.shouldShowFirstLaunchLanguage(), isFalse);
   });
@@ -107,7 +107,7 @@ void main() {
       MaterialApp(
         theme: YanciTheme.themeData,
         home: const SplashScreen(showLanguagePicker: true),
-        routes: {'/initial_setup': (_) => const Text('setup-ready')},
+        routes: {'/age_eligibility': (_) => const Text('age-ready')},
       ),
     );
     for (var i = 0; i < 40; i++) {
@@ -121,7 +121,7 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('setup-ready'), findsOneWidget);
+    expect(find.text('age-ready'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -132,7 +132,7 @@ void main() {
       MaterialApp(
         theme: YanciTheme.themeData,
         home: const SplashScreen(),
-        routes: {'/initial_setup': (_) => const Text('setup-ready')},
+        routes: {'/age_eligibility': (_) => const Text('age-ready')},
       ),
     );
     Future<void> advance(int tenths) async {

@@ -94,4 +94,51 @@ void main() {
     expect(find.textContaining('小禾喜歡下雨天'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('refreshes the mounted preview and open list after writes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: CharacterSelfNotesPanel(characterId: 'char-a')),
+      ),
+    );
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await DatabaseHelper.appendSelfNote('char-a', '喜歡在窗邊讀書');
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    });
+    await tester.pump();
+    expect(find.textContaining('喜歡在窗邊讀書'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('character-self-notes-panel')));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      final result = await DatabaseHelper.appendSelfNoteDetailed(
+        'char-a',
+        '週末去圖書館',
+        retainLongTerm: false,
+      );
+      expect(result.accepted, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await DatabaseHelper.bindSelfNotesToMessage([result.recordId!], 42);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    });
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.descendant(
+        of: find.byType(ListView),
+        matching: find.textContaining('週末去圖書館'),
+      ),
+      80,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('週末去圖書館'), findsNWidgets(2));
+    expect(find.byIcon(Icons.history_rounded), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -11,6 +11,97 @@ const bool _showDeveloperDiagnostics = bool.fromEnvironment(
 const double _profileTileHeight = 96.0;
 const double _profileSmallTileHeight = 56.0;
 
+/// Shared by the normal backup UI and the age-restricted data exit page.
+Future<void> exportHoltBackup(
+  BuildContext context, {
+  required bool share,
+  required AdaptiveSheetColors colors,
+  BackgroundPreset? preset,
+}) async {
+  final password = await showHoltDialog<String>(
+    context: context,
+    builder: (_) => _BackupPasswordDialog(
+      confirmPassword: true,
+      colors: colors,
+      preset: preset,
+    ),
+  );
+  if (password == null || !context.mounted) return;
+  String? artifactPath;
+  final dismissBusy = showThemedPillNotice(
+    context,
+    L.get('backup_exporting'),
+    busy: true,
+    duration: const Duration(minutes: 30),
+  );
+  try {
+    artifactPath = await BackupService.exportPortableBundle(password: password);
+    dismissBusy();
+    if (!context.mounted) return;
+    final completed = share
+        ? await _shareExportedBackup(artifactPath)
+        : await _saveExportedBackup(artifactPath);
+    if (!completed || !context.mounted) return;
+    showThemedPillNotice(
+      context,
+      L.get(share ? 'backup_shared' : 'backup_saved'),
+    );
+  } catch (error) {
+    dismissBusy();
+    if (!context.mounted) return;
+    showThemedPillNotice(
+      context,
+      L.fmt('backup_error', [error.toString()]),
+      tone: ThemedNoticeTone.error,
+    );
+  } finally {
+    if (artifactPath != null) {
+      try {
+        await BackupService.discardExportArtifact(artifactPath);
+      } catch (error) {
+        debugPrint('Export artifact cleanup failed (${error.runtimeType})');
+      }
+    }
+  }
+}
+
+Future<bool> _saveExportedBackup(String path) async {
+  final file = File(path);
+  final fileName = p.basename(path);
+  final isMobile = Platform.isAndroid || Platform.isIOS;
+  if (Platform.isAndroid) {
+    final uri = await DeviceFileSaver.saveAndroidFile(
+      sourcePath: path,
+      suggestedName: fileName,
+      mimeType: 'application/octet-stream',
+    );
+    return uri != null;
+  }
+  final savedTo = await FilePicker.platform.saveFile(
+    dialogTitle: L.pick(en: 'Save backup', zhTW: '保存備份檔'),
+    fileName: fileName,
+    bytes: isMobile ? await file.readAsBytes() : null,
+  );
+  if (savedTo == null) return false;
+  if (!isMobile && p.normalize(savedTo) != p.normalize(path)) {
+    await file.copy(savedTo);
+  }
+  return true;
+}
+
+Future<bool> _shareExportedBackup(String path) async {
+  final fileName = p.basename(path);
+  final result = await SharePlus.instance.share(
+    ShareParams(
+      files: <XFile>[XFile(path, mimeType: 'application/octet-stream')],
+      fileNameOverrides: <String>[fileName],
+      title: L.pick(en: 'Share Holt backup', zhTW: '分享 Holt 備份'),
+      sharePositionOrigin: const Rect.fromLTWH(0, 0, 1, 1),
+    ),
+  );
+  return result.status != ShareResultStatus.dismissed;
+}
+
 extension _HomeProfileMethods on _HomeScreenState {
   /// 身體狀態：掛在名字下方的一行小字，細節點進去看。沒開啟時只留一句邀請。
   Widget _buildBodyStatus(Color? imageSecondaryForeground) {
@@ -906,47 +997,18 @@ extension _HomeProfileMethods on _HomeScreenState {
 
   Future<void> _handleExportBackup(_BackupExportMode mode) async {
     if (!mounted || _backupExportRunning) return;
-    final password = await _promptBackupPassword(confirmPassword: true);
-    if (password == null || !mounted) return;
     _backupExportRunning = true;
-    String? artifactPath;
-    final dismissBusy = _showBackupBusy(L.get('backup_exporting'));
     try {
-      artifactPath = await BackupService.exportPortableBundle(
-        password: password,
-      );
-      dismissBusy();
+      final (:colors, :preset) = await _profileSheetBackdrop();
       if (!mounted) return;
-
-      final completed = mode == _BackupExportMode.save
-          ? await _saveExportedBackup(artifactPath)
-          : await _shareExportedBackup(artifactPath);
-      if (!completed) return;
-
-      if (!mounted) return;
-      showThemedPillNotice(
+      await exportHoltBackup(
         context,
-        L.get(
-          mode == _BackupExportMode.save ? 'backup_saved' : 'backup_shared',
-        ),
-      );
-    } catch (e) {
-      dismissBusy();
-      if (!mounted) return;
-      showThemedPillNotice(
-        context,
-        L.fmt('backup_error', [e.toString()]),
-        tone: ThemedNoticeTone.error,
+        share: mode == _BackupExportMode.share,
+        colors: colors,
+        preset: preset,
       );
     } finally {
       _backupExportRunning = false;
-      if (artifactPath != null) {
-        try {
-          await BackupService.discardExportArtifact(artifactPath);
-        } catch (error) {
-          debugPrint('Export artifact cleanup failed (${error.runtimeType})');
-        }
-      }
     }
   }
 
@@ -961,45 +1023,6 @@ extension _HomeProfileMethods on _HomeScreenState {
         preset: preset,
       ),
     );
-  }
-
-  Future<bool> _saveExportedBackup(String path) async {
-    final file = File(path);
-    final fileName = p.basename(path);
-    final isMobile = Platform.isAndroid || Platform.isIOS;
-
-    if (Platform.isAndroid) {
-      final uri = await DeviceFileSaver.saveAndroidFile(
-        sourcePath: path,
-        suggestedName: fileName,
-        mimeType: 'application/octet-stream',
-      );
-      return uri != null;
-    }
-
-    final savedTo = await FilePicker.platform.saveFile(
-      dialogTitle: L.pick(en: 'Save backup', zhTW: '保存備份檔'),
-      fileName: fileName,
-      bytes: isMobile ? await file.readAsBytes() : null,
-    );
-    if (savedTo == null) return false;
-    if (!isMobile && p.normalize(savedTo) != p.normalize(path)) {
-      await file.copy(savedTo);
-    }
-    return true;
-  }
-
-  Future<bool> _shareExportedBackup(String path) async {
-    final fileName = p.basename(path);
-    final result = await SharePlus.instance.share(
-      ShareParams(
-        files: <XFile>[XFile(path, mimeType: 'application/octet-stream')],
-        fileNameOverrides: <String>[fileName],
-        title: L.pick(en: 'Share Holt backup', zhTW: '分享 Holt 備份'),
-        sharePositionOrigin: const Rect.fromLTWH(0, 0, 1, 1),
-      ),
-    );
-    return result.status != ShareResultStatus.dismissed;
   }
 
   Future<void> _confirmDeleteLegacyExports(LegacyExportStats stats) async {

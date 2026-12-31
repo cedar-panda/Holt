@@ -58,6 +58,23 @@ void main() {
     expect(tempFiles, isEmpty);
   });
 
+  test('KeepAlive refuses snapshots from before the prompt revision', () async {
+    final oldFile = File(
+      '${payloadRoot.path}/keepalive/active_window_payload.json',
+    );
+    await oldFile.parent.create(recursive: true);
+    await oldFile.writeAsString(
+      '''{"conversation_id":"conv-file","cache_namespace":"cache-file","static_prompt":"old fictional prompt"}''',
+    );
+    expect(
+      await KeepAliveService.readPayloadForTesting(
+        conversationId: 'conv-file',
+        cacheNamespace: 'cache-file',
+      ),
+      isNull,
+    );
+  });
+
   test(
     'KeepAlive stop deletes payload and all legacy plaintext keys',
     () async {

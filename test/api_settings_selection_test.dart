@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:project_yanci/services/settings/api_settings.dart';
+import 'package:project_yanci/services/settings/user_settings.dart';
 import 'package:project_yanci/services/settings/memory_settings.dart';
 import 'package:project_yanci/services/aihubmix_service.dart';
 import 'package:project_yanci/services/xai_service.dart';
@@ -16,7 +17,11 @@ void main() {
   late SecureStorageTestMock secureStorage;
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+      UserSettings.legalConsentPreferenceKey:
+          UserSettings.currentLegalConsentVersion,
+    });
     secureStorage = SecureStorageTestMock()..install();
   });
 
@@ -312,6 +317,9 @@ void main() {
         },
       )..install();
       SharedPreferences.setMockInitialValues(<String, Object>{
+        UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+        UserSettings.legalConsentPreferenceKey:
+            UserSettings.currentLegalConsentVersion,
         'api_provider': 'aihubmax',
         'aihubmax_model': 'gemini-3-flash-preview-free',
         'image_gen_provider': 'aihubmax',
@@ -335,6 +343,9 @@ void main() {
 
   test('OpenAI-compatible source distinguishes a missing API key', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
+      UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+      UserSettings.legalConsentPreferenceKey:
+          UserSettings.currentLegalConsentVersion,
       'oai_compat_base_url': 'https://api.example.com/v1',
     });
 
@@ -588,6 +599,9 @@ void main() {
   test('legacy stars gain provider when loaded from that source', () async {
     const model = '[A-zy-按量]claude-sonnet-4-6';
     SharedPreferences.setMockInitialValues(<String, Object>{
+      UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+      UserSettings.legalConsentPreferenceKey:
+          UserSettings.currentLegalConsentVersion,
       'starred_models': <String>[model],
     });
 
@@ -616,6 +630,9 @@ void main() {
   test('legacy custom model is inferred from configured gateway', () async {
     const model = '[A2-量]claude-opus-4-6-thinking';
     SharedPreferences.setMockInitialValues(<String, Object>{
+      UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+      UserSettings.legalConsentPreferenceKey:
+          UserSettings.currentLegalConsentVersion,
       'starred_models': <String>[model],
       'oai_compat_base_url': 'https://api.example.com/v1',
     });
@@ -633,6 +650,9 @@ void main() {
   test('legacy OpenRouter-style model keeps OpenRouter source', () async {
     const model = 'anthropic/claude-sonnet-4';
     SharedPreferences.setMockInitialValues(<String, Object>{
+      UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+      UserSettings.legalConsentPreferenceKey:
+          UserSettings.currentLegalConsentVersion,
       'starred_models': <String>[model],
       'oai_compat_base_url': 'https://api.example.com/v1',
     });
@@ -645,6 +665,9 @@ void main() {
     () async {
       const model = 'gpt-5.5';
       SharedPreferences.setMockInitialValues(<String, Object>{
+        UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+        UserSettings.legalConsentPreferenceKey:
+            UserSettings.currentLegalConsentVersion,
         'starred_models': <String>[model],
         'api_provider': 'gemini',
         'gemini_model': 'gemini-3-flash',

@@ -2,11 +2,12 @@
 
 ## 它是做什麼的（一兩句話）
 
-保存角色由模型記下的情緒點，計算五個主要維度的當前底色、近期波動、內在拉扯與衰減。RP 模式把每條故事線視為獨立平行時空，不與日常情緒共用 scope。
+保存角色由模型記下的情緒點，計算五個主要維度（安全感、期待感、愜意、負面情緒、戲謔）的當前底色、近期波動、內在拉扯與衰減。RP 模式把每條故事線視為獨立平行時空，不與日常情緒共用 scope。
 
 ## 資料存在哪（資料表 / SharedPreferences key）
 
 - `emotion_points`：scope id、維度、x/y、濃度、關聯記憶、備註、狀態與時間。
+- 舊版慾望的資料庫 key 及英文／簡中別名保留供歷史備份往返，不轉寫成期待感。官方版將這些記錄排除於 active 查詢、衰減、消解、重置及例行清理；整份備份仍保留原紀錄。既有記憶的座標快照只有 x/y／濃度、不保存維度名稱，因此維持原樣。
 - `grudge_seals`：達門檻的負面情緒與具體記憶之綁定、濃度、事件摘要及最近浮現時間。
 - scope 編碼不另開表：日常用角色 id；RP 使用 `<character_id>#rp:<continuity_id>` 寫入上述兩表的 `character_id`。
 - SharedPreferences：`ability_emotion_enabled`。
@@ -14,9 +15,9 @@
 ## 誰寫入（檔案：函式）
 
 - `lib/memory/emotion_coordinates.dart`：`EmotionCoordinates.processReply` 解析情緒 record／resolve 動作並剝離私有協議。
-- `lib/memory/emotion_coordinates.dart`：`EmotionCoordinates.addPoint` 對六小時內同維度 active 點合併，並套用維度上限與交叉影響。
+- `lib/memory/emotion_coordinates.dart`：`EmotionCoordinates.addPoint` 對六小時內同維度 active 點合併，並套用維度上限與交叉影響。新打點限五個固定維度；期待感採用原本的濃度上限 80（負面均值 >50 時上限 50）、每分鐘 100/90 線性衰減、消解時剩 20%。
 - `lib/memory/emotion_coordinates.dart`：`EmotionCoordinates.tickDecay` 在發訊息前處理自然衰減、閒置衰減與維度互動。
-- `lib/memory/emotion_coordinates.dart`：`EmotionCoordinates.onNewWindow` 將該 scope 的 active 慾望點減半。
+- `lib/memory/emotion_coordinates.dart`：`EmotionCoordinates.onNewWindow` 保留原函式規則，將該 scope 的 active 期待感點減半；本版原有呼叫關係未變，靜態搜尋未見實際呼叫入口。
 - `lib/memory/emotion_coordinates.dart`：`EmotionCoordinates.resetAll` 將指定 scope 的 active 點標記為 dissipated。
 - `lib/screens/chat_screen_generation.dart`：`_ChatScreenState._sendMessageLocked`（文字／圖片共用同一路徑） 以 `_emotionScopeId` 呼叫寫入與衰減。
 - `lib/screens/call_screen.dart`：`_CallScreenState._generateTurn` 以角色 id 寫入日常通話情緒。
@@ -62,6 +63,7 @@
 
 - `test/database_schema_v33_test.dart`
 - `test/prompt_locale_test.dart`
+- `test/emotion_anticipation_test.dart`（期待感數值、舊維度隔離及回覆協議）
 - `test/model_action_protocol_test.dart`
 - `test/context_mode_migration_test.dart`
 - `test/chat_bubble_thinking_test.dart`
@@ -70,5 +72,5 @@
 
 ## ❓ 不確定的地方
 
-- 未找到專門覆蓋五維衰減、grudge 概率與 RP 故事線隔離的完整行為測試；現有測試主要覆蓋 schema、prompt 與動作協議。
+- 期待感已覆蓋原維度的上限、交叉影響、線性衰減及消解；其他維度／grudge 概率與 RP 故事線隔離仍以原測試範圍為準。
 - `statePrompt` 會在組 prompt 時嘗試 grudge 概率並更新 `surfaced_at`；它不像 `DeferredPrompt` 那樣等請求成功才 commit，請求失敗時是否應視為已浮現，代碼沒有額外補償。

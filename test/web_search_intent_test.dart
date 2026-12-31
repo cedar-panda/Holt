@@ -165,6 +165,8 @@ After
 
     test('rejects ordinary text and hidden app metadata', () {
       expect(WebSearchIntentParser.explicitUserQuery('我們來聊聊台北的天氣'), isNull);
+      expect(WebSearchIntentParser.explicitUserQuery('搜索模型'), isNull);
+      expect(WebSearchIntentParser.explicitUserQuery('搜尋模型'), isNull);
       expect(
         WebSearchIntentParser.explicitUserQuery(
           'Please search the web [gift:secret] for weather',

@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:project_yanci/services/api_adapter.dart';
 import 'package:project_yanci/services/google_service_account_auth.dart';
 import 'package:project_yanci/services/settings/api_settings.dart';
+import 'package:project_yanci/services/settings/user_settings.dart';
 import 'package:project_yanci/services/settings/memory_settings.dart';
 import 'package:project_yanci/services/vertex_claude_service.dart';
 
@@ -121,7 +122,11 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+      UserSettings.legalConsentPreferenceKey:
+          UserSettings.currentLegalConsentVersion,
+    });
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
     GoogleServiceAccountAuth.clearCache();
     VertexClaudeService.resetCacheStats();
@@ -286,6 +291,9 @@ void main() {
       'builds Vertex Anthropic body without model field and with thinking + cache_control',
       () async {
         SharedPreferences.setMockInitialValues(<String, Object>{
+          UserSettings.ageEligibilityPreferenceKey: AgeEligibility.adult.name,
+          UserSettings.legalConsentPreferenceKey:
+              UserSettings.currentLegalConsentVersion,
           'enable_prompt_caching': true,
         });
         final service = VertexClaudeService(

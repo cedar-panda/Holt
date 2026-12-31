@@ -13,7 +13,7 @@ import '../theme/holt_page_transitions.dart';
 /// 五維進度條 + circumplex 平面 + 混亂/共鳴
 ///
 /// 長期維度（安全感、負面情緒）顯示 7 天滑動均值。
-/// 瞬時維度（慾望、愜意、戲謔）顯示當前最高濃度。
+/// 瞬時維度（期待感、愜意、戲謔）顯示當前最高濃度。
 class EmotionPanel extends StatefulWidget {
   static const bool kVisible = true;
 
@@ -43,7 +43,7 @@ class _EmotionPanelState extends State<EmotionPanel> {
   /// V2 五維配色
   static const dimColors = <String, Color>{
     '安全感': Color(0xFF5BA47A),
-    '慾望': Color(0xFFC04A78),
+    '期待感': Color(0xFFC04A78),
     '愜意': Color(0xFFC9A876),
     '負面情緒': Color(0xFF8B6FC0),
     '戲謔': Color(0xFFA8B845),

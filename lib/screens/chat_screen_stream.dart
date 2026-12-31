@@ -248,6 +248,7 @@ extension _ChatStreamMethods on _ChatScreenState {
   void _stopActiveGeneration() {
     if (_stopGenerationRequested) return;
     _stopGenerationRequested = true;
+    unawaited(_browserAutomationService.close());
     _dismissWebSearchConfirmation();
     // Provider cancellation can take time to unwind. End the visible busy
     // state now so one tap always restores the composer immediately.
@@ -293,6 +294,7 @@ extension _ChatStreamMethods on _ChatScreenState {
     adapter?.cancelActive();
     _dismissWebSearchConfirmation();
     _toolRunner.cancelActive(reason: 'Generation invalidated.');
+    unawaited(_browserAutomationService.close());
     MemoryActions.clearSearchQuery(widget.conversationId);
     _clearStreamQueue();
     _stopGenerationRequested = false;

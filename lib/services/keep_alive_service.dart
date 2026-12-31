@@ -126,7 +126,7 @@ class KeepAliveService {
   static const String _keyCachedControlPrompt =
       'keepalive_cached_control_prompt';
   static const String _keyCachedTurnPrompt = 'keepalive_cached_turn_prompt';
-  // Legacy keys are read once for migration, then removed on the next persist.
+  // Legacy keys are cleared when restoring or persisting the current prompt.
   static const String _keyCachedDynamicPrompt =
       'keepalive_cached_dynamic_prompt';
   static const String _keyCachedStableDynamicPrompt =
@@ -138,6 +138,7 @@ class KeepAliveService {
   static const String _keyLeaseGeneration = 'keepalive_lease_generation';
   static const String _payloadDirectoryName = 'keepalive';
   static const String _payloadFileName = 'active_window_payload.json';
+  static const int _payloadPromptRevision = 1;
 
   @visibleForTesting
   static Future<Directory> Function()? payloadDirectoryProviderForTesting;
@@ -230,6 +231,7 @@ class KeepAliveService {
   }
 
   static Future<void> _backgroundTickOnce() async {
+    if (!await UserSettings.canUseHolt(reload: true)) return;
     // StructuredPrompt 的穩定 control 前綴包含 App UI 語言。背景 isolate
     // 不會執行 main() 的 locale 啟動步驟，必須先載入，否則一次保活就可能
     // 把繁中前綴誤組成英文並刷新 cache。
@@ -298,7 +300,7 @@ class KeepAliveService {
     svc._lastRequestAt = lastRequestAt;
     svc._leaseToken = leaseToken;
     svc._leaseGeneration = prefs.getInt(_keyLeaseGeneration) ?? 0;
-    final payload = await _readOrMigratePayload(prefs, sessionIdentity);
+    final payload = await _readCurrentPayload(prefs, sessionIdentity);
     svc._restorePayload(payload, sessionIdentity);
     svc._cachedModel = prefs.getString(_keyCachedModel);
     svc._cachedProvider = prefs.getString(_keyCachedProvider);
@@ -540,7 +542,7 @@ class KeepAliveService {
     _characterId = charId;
     _sessionIdentity = sessionIdentity;
     _startTime = startTime;
-    final payload = await _readOrMigratePayload(prefs, sessionIdentity);
+    final payload = await _readCurrentPayload(prefs, sessionIdentity);
     _restorePayload(payload, sessionIdentity);
     _cachedModel = prefs.getString(_keyCachedModel);
     _cachedProvider = prefs.getString(_keyCachedProvider);
@@ -908,7 +910,8 @@ class KeepAliveService {
       if (decoded is! Map) return null;
       final payload = Map<String, dynamic>.from(decoded);
       if (payload['conversation_id'] != conversationId ||
-          payload['cache_namespace'] != cacheNamespace) {
+          payload['cache_namespace'] != cacheNamespace ||
+          payload['prompt_revision'] != _payloadPromptRevision) {
         return null;
       }
       return payload;
@@ -929,7 +932,10 @@ class KeepAliveService {
       '${target.path}.tmp.${DateTime.now().microsecondsSinceEpoch}',
     );
     try {
-      await temp.writeAsString(jsonEncode(payload), flush: true);
+      await temp.writeAsString(
+        jsonEncode({...payload, 'prompt_revision': _payloadPromptRevision}),
+        flush: true,
+      );
       await temp.rename(target.path);
       return true;
     } on FileSystemException {
@@ -953,41 +959,6 @@ class KeepAliveService {
     }
   }
 
-  static Map<String, Object?>? _legacyPayload(
-    SharedPreferences prefs,
-    ChatSessionIdentity identity,
-  ) {
-    final messages = prefs.getString(_keyCachedMessages);
-    final staticPrompt = prefs.getString(_keyCachedStaticPrompt);
-    final profilePrompt = prefs.getString(_keyCachedProfilePrompt);
-    final windowPrompt = prefs.getString(_keyCachedWindowPrompt);
-    final controlPrompt = prefs.getString(_keyCachedControlPrompt);
-    if (messages == null &&
-        staticPrompt == null &&
-        profilePrompt == null &&
-        windowPrompt == null &&
-        controlPrompt == null) {
-      return null;
-    }
-    Object? decodedMessages;
-    if (messages != null) {
-      try {
-        decodedMessages = jsonDecode(messages);
-      } on FormatException {
-        decodedMessages = null;
-      }
-    }
-    return <String, Object?>{
-      'conversation_id': identity.conversationId,
-      'cache_namespace': identity.cacheNamespace,
-      'messages': decodedMessages,
-      'static_prompt': staticPrompt,
-      'profile_prompt': profilePrompt,
-      'window_prompt': windowPrompt,
-      'control_prompt': controlPrompt,
-    };
-  }
-
   static Future<void> _clearLegacyPayloadKeys(SharedPreferences prefs) async {
     await prefs.remove(_keyCachedMessages);
     await prefs.remove(_keyCachedStaticPrompt);
@@ -999,7 +970,7 @@ class KeepAliveService {
     await prefs.remove(_keyCachedStableDynamicPrompt);
   }
 
-  static Future<Map<String, dynamic>?> _readOrMigratePayload(
+  static Future<Map<String, dynamic>?> _readCurrentPayload(
     SharedPreferences prefs,
     ChatSessionIdentity identity,
   ) async {
@@ -1007,13 +978,10 @@ class KeepAliveService {
       conversationId: identity.conversationId,
       cacheNamespace: identity.cacheNamespace,
     );
-    if (payload != null) return payload;
-    final legacy = _legacyPayload(prefs, identity);
-    if (legacy == null) return null;
-    if (await _writeActiveWindowPayload(legacy)) {
-      await _clearLegacyPayloadKeys(prefs);
-    }
-    return Map<String, dynamic>.from(legacy);
+    // Pre-revision snapshots may contain the retired emotion prompt. Keep the
+    // conversation identity, but rebuild the prompt on the next real send.
+    await _clearLegacyPayloadKeys(prefs);
+    return payload;
   }
 
   void _restorePayload(

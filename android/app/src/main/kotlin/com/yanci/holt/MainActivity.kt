@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
@@ -40,6 +41,7 @@ class MainActivity : FlutterActivity() {
         private const val LAN_SYNC_CHANNEL = "com.yanci.holt/lan_sync"
         private const val CALL_AUDIO_ROUTE_CHANNEL = "com.yanci.holt/call_audio_route"
         private const val SIDEBAR_GESTURE_CHANNEL = "com.yanci.holt/sidebar_gesture"
+        private const val AGE_ELIGIBILITY_CHANNEL = "com.yanci.holt/age_eligibility"
         private const val BLUETOOTH_CONNECT_REQUEST = 0x4842
         private const val REPLY_CHANNEL_ID = "holt_reply"
         private const val REPLY_CONVERSATION_EXTRA = "holt.reply.conversation_id"
@@ -166,6 +168,21 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         weatherBridge = WeatherBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         TranslationBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            AGE_ELIGIBILITY_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "requestUninstall") {
+                result.notImplemented()
+            } else {
+                try {
+                    startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", packageName, null)))
+                    result.success(null)
+                } catch (error: Exception) {
+                    result.error("UNINSTALL_UNAVAILABLE", "System uninstall is unavailable", null)
+                }
+            }
+        }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             FILE_SAVER_CHANNEL,

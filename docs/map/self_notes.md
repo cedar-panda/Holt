@@ -18,6 +18,7 @@
 - `lib/widgets/character_self_notes_panel.dart:_CharacterSelfNotesPanelState._toggleLock` 切換鎖定。
 - `lib/widgets/character_self_notes_panel.dart:_CharacterSelfNotesPanelState._deleteNote` 經二次確認後刪除。
 - `lib/memory/database_self_notes.dart:_SelfNoteStore.bindSelfNotesToMessage` 補來源消息 ID。
+- 新增／合併成功及來源消息綁定的交易提交後，`DatabaseHelper.selfNoteChanges` 以角色 ID 與遞增 revision 通知 UI。`CharacterSelfNotesPanel` 只重讀當前角色，透過 `LatestRequestGate` 避免較舊的讀取結果覆蓋新資料，預覽與已開啟的完整清單同步刷新。窗口靜態快照仍依既有規則管理。
 
 ## 誰讀取、怎麼注入（檔案：函式；注入 prompt 的哪一層）
 

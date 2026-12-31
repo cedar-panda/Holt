@@ -283,7 +283,10 @@ abstract final class ReplyNotificationService {
 
   static void _onRouteChanged(Route<dynamic>? route) {
     final name = route?.settings.name;
-    if (name != null && name != '/' && name != '/initial_setup') {
+    if (name != null &&
+        name != '/' &&
+        name != '/initial_setup' &&
+        name != '/age_eligibility') {
       _navigationReady = true;
     }
     _tryOpenPendingConversation();

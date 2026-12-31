@@ -10,6 +10,13 @@ services they add.
 - App preferences, downloaded models and user-selected media
 - API credentials, which are stored through platform secure storage where the
   platform supports it
+- The Android and iOS builds store the age eligibility result locally after
+  self-declaration. The exact age is not retained. This result is excluded from
+  portable backups and cannot be changed in the app. Holt does not collect an
+  IP address or device identifier for the age check.
+- The current legal document version and whether the user accepts or declines
+  it are also stored locally and excluded from portable backups. No acceptance
+  record is transmitted to the maintainer.
 
 Android system backup and device-transfer extraction are excluded for app data.
 User-controlled export and import is the supported migration mechanism. New

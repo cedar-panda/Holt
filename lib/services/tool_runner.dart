@@ -452,6 +452,7 @@ class ToolDefinition {
     ToolHandler? replayHandler,
     ToolHandler? liveHandler,
     this.timeout = const Duration(seconds: 15),
+    this.timeoutStartsAfterPermission = false,
     this.validateArguments,
     this.retryableOnFailure = false,
     this.retryableOnTimeout = false,
@@ -499,6 +500,7 @@ class ToolDefinition {
   final String name;
   final String description;
   final Duration timeout;
+  final bool timeoutStartsAfterPermission;
   final ToolPermissionRequirement permission;
   final ToolArgumentsValidator? validateArguments;
   final bool retryableOnFailure;
@@ -647,18 +649,29 @@ class ToolRunner {
     Future<Object?>? operation;
     try {
       controller.token.throwIfCancelled();
+      final executionStarted = definition.timeoutStartsAfterPermission
+          ? Completer<void>()
+          : null;
       operation = _execute(
         call: call,
         context: context,
         definition: definition,
         cancellationToken: controller.token,
+        executionStarted: executionStarted,
       );
       _releaseInFlightWhenSettled(call.id, operation);
-      final data = await _raceCancellation(operation, controller.token).timeout(
+      final result = _raceCancellation(operation, controller.token);
+      if (executionStarted != null) {
+        await Future.any<void>([
+          executionStarted.future,
+          result.then<void>((_) {}),
+        ]);
+      }
+      final data = await result.timeout(
         definition.timeout,
         onTimeout: () {
           controller.cancel('Timed out after ${definition.timeout}.');
-          throw const _ToolTimeoutException();
+          throw const ToolTimeoutException();
         },
       );
       controller.token.throwIfCancelled();
@@ -698,14 +711,17 @@ class ToolRunner {
         domainCode: error.domainCode,
         safeDetails: error.safeDetails,
       );
-    } on _ToolTimeoutException {
+    } on ToolTimeoutException catch (error) {
       return _failed(
         call: call,
         stopwatch: stopwatch,
         status: ToolResultStatus.timedOut,
         code: ToolErrorCode.timedOut,
-        message: 'Tool ${call.name} timed out after ${definition.timeout}.',
+        message:
+            error.message ??
+            'Tool ${call.name} timed out after ${definition.timeout}.',
         retryable: definition.retryableOnTimeout,
+        domainCode: error.domainCode,
       );
     } on ToolCancelledException {
       return _failed(
@@ -752,6 +768,7 @@ class ToolRunner {
     required ToolContext context,
     required ToolDefinition definition,
     required ToolCancellationToken cancellationToken,
+    Completer<void>? executionStarted,
   }) async {
     final permission = definition.permissionForMode(context.mode);
     if (permission != ToolPermissionRequirement.none) {
@@ -774,6 +791,7 @@ class ToolRunner {
         'Tool ${call.name} does not support ${context.mode.name} mode.',
       );
     }
+    executionStarted?.complete();
     return handler(call, context, cancellationToken);
   }
 
@@ -830,6 +848,9 @@ class _ToolPermissionDeniedException implements Exception {
   const _ToolPermissionDeniedException();
 }
 
-class _ToolTimeoutException implements Exception {
-  const _ToolTimeoutException();
+class ToolTimeoutException implements Exception {
+  const ToolTimeoutException({this.message, this.domainCode});
+
+  final String? message;
+  final String? domainCode;
 }

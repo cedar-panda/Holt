@@ -7,6 +7,7 @@
 - 完整匯出由 `BackupService.appTables` 明列 app-owned tables；包含角色、user persona、窗口、消息、記憶、摘要、RP 故事／世界書、時間線、情緒、貼圖、聲音等。
 - 可攜包使用 `manifest.json`、`backup.json`、`database/yanci.db` 與 `media/`。
 - 可匯出的 SharedPreferences 會排除敏感 key 與 device-local key；`api_key`、token、endpoint、`keepalive_*` 等不帶走。
+- `age_eligibility_v1` 與 `legal_consent_version` 為裝置本機資格／條款同意結果，完整備份與 QR 接力皆不匯出，也不接受外部備份覆寫；未成年或拒絕條款的鎖定頁共用原有加密備份匯出流程。
 - 首訪提示的 `hint_seen_<id>_v1` 是可攜偏好，不在 device-local 排除清單；換機還原後不會重播已讀提示。
 - 一般外部匯入只轉成 Holt 的消息與窗口；Claude 匯出資料夾／ZIP 內的 Markdown 記憶會按 bullet 拆成永久 `memories`，不自動建立摘要、關係或 RP 狀態。
 - Holt PWA 可攜備份不包含 `customEndpoint`；匯入時的 settingKeys 也不含此鍵，因此不會以外部檔案覆寫或清空裝置本地中轉站位址。PWA 可選字體只引用同源 `assets/fonts/`，不向 Google Fonts／jsDelivr 載入。
