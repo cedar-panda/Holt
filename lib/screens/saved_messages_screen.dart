@@ -295,14 +295,10 @@ class _SavedMessagesScreenState extends State<SavedMessagesScreen> {
     final id = msg['id'] as int;
     final content = msg['content'] as String? ?? '';
     final createdAt = msg['created_at'] as String? ?? '';
-    String dateStr = '';
-    if (createdAt.isNotEmpty) {
-      try {
-        final dt = DateTime.parse(createdAt);
-        dateStr =
-            '${dt.month}/${dt.day} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-      } catch (_) {}
-    }
+    final dt = DateTime.tryParse(createdAt);
+    final dateStr = dt == null
+        ? ''
+        : '${dt.month}/${dt.day} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
 
     final isExpanded = _expanded.contains(id);
     // 粗判是否需要折疊（超過 ~6 行的量）

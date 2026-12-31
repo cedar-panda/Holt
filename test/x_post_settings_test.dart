@@ -12,8 +12,6 @@ void main() {
   test(
     'X posting is available and settings remain isolated per character',
     () async {
-      expect(XPostSettings.featureEnabled, isTrue);
-
       await XPostSettings.setEnabled('character-a', true);
       await XPostSettings.setHandle('character-a', '@alice');
       await XPostSettings.setDailyLimit('character-a', 3);

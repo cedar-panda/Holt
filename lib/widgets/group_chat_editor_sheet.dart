@@ -619,7 +619,9 @@ class _GroupChatEditorSheetState extends State<_GroupChatEditorSheet> {
           addChoice(p, m, '$p · $m');
         }
       }
-    } catch (_) {}
+    } catch (error) {
+      debugPrint('群聊模型清單讀取失敗: $error');
+    }
 
     if (mounted) {
       setState(() => _modelChoices = choices);

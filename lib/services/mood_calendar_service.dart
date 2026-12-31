@@ -362,7 +362,9 @@ abstract final class MoodCalendarService {
           }
         }
       }
-    } catch (_) {}
+    } catch (error) {
+      debugPrint('心情日曆紀念日讀取失敗: $error');
+    }
 
     // 3) SQLite：當月對話數、角色日記、收藏金句
     final messageCounts = <int, int>{};
@@ -416,7 +418,9 @@ abstract final class MoodCalendarService {
             .putIfAbsent(dt.day, () => <String>[])
             .add(content.replaceAll(RegExp(r'\s+'), ' '));
       }
-    } catch (_) {}
+    } catch (error) {
+      debugPrint('心情日曆資料庫讀取失敗: $error');
+    }
 
     return MoodCalendarMonthData(
       moodDays: moodDays,

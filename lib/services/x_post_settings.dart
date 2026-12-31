@@ -11,9 +11,6 @@ import 'locale_strings.dart';
 ///
 /// 計數以「角色 + 日期」為 key，跨日自然歸零，不需手動清。
 class XPostSettings {
-  /// X API 功能總旗標。角色仍需在自己的人設卡內完成連接並個別啟用。
-  static const bool featureEnabled = true;
-
   static const int maxDailyLimit = 20;
   static const int defaultDailyLimit = 20;
 
@@ -28,7 +25,6 @@ class XPostSettings {
 
   // ─── 總開關 ───
   static Future<bool> isEnabled(String id) async {
-    if (!featureEnabled) return false;
     final p = await SharedPreferences.getInstance();
     return p.getBool(_k('enabled', id)) ?? false;
   }
@@ -94,7 +90,6 @@ class XPostSettings {
 
   /// 程式兜底：此刻是否還能發（解析 inline tag 時呼叫）
   static Future<bool> canPost(String id) async {
-    if (!featureEnabled) return false;
     if (!await isEnabled(id)) return false;
     if (await isUnlimited(id)) return true;
     final rem = await remainingToday(id) ?? 0;
@@ -103,7 +98,6 @@ class XPostSettings {
 
   /// 注入 system prompt 的一句話 —— 讓模型知道分寸與餘額
   static Future<String> promptHint(String id) async {
-    if (!featureEnabled) return '';
     if (!await isEnabled(id)) return '';
     final h = await handle(id);
     final acct = h.isNotEmpty

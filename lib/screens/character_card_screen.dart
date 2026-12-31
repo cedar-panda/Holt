@@ -1033,8 +1033,7 @@ class _CharacterCardScreenState extends State<CharacterCardScreen> {
                                 // ═══ 畫畫設定：次要入口，錨點在底部面板編輯 ═══
                                 _buildDrawAnchorEntry(),
 
-                                if (widget.characterId != null &&
-                                    EmotionPanel.kVisible) ...[
+                                if (widget.characterId != null) ...[
                                   const SizedBox(height: YanciTheme.spacingLg),
                                   EmotionPanel(
                                     key: ValueKey(

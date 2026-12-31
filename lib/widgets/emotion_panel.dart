@@ -15,8 +15,6 @@ import '../theme/holt_page_transitions.dart';
 /// 長期維度（安全感、負面情緒）顯示 7 天滑動均值。
 /// 瞬時維度（期待感、愜意、戲謔）顯示當前最高濃度。
 class EmotionPanel extends StatefulWidget {
-  static const bool kVisible = true;
-
   final String characterId;
   final bool initiallyCollapsed;
   const EmotionPanel({
