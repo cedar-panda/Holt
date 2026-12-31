@@ -39,7 +39,7 @@ void main() {
     status: status,
   );
 
-  test('anticipation keeps the original numerical rules', () async {
+  test('anticipation keeps the original caps and resolution', () async {
     await EmotionCoordinates.addPoint(point('期待感', 95));
     expect((await EmotionCoordinates.bars('character'))['期待感'], 80);
     await EmotionCoordinates.addPoint(point('負面情緒', 70, scope: 'negative'));
@@ -65,12 +65,12 @@ void main() {
     );
   });
 
-  test('anticipation decays using the original linear formula', () async {
+  test('anticipation fades linearly from its cap over 48 hours', () async {
     await EmotionCoordinates.addPoint(
       point(
         '期待感',
         80,
-        time: DateTime.now().subtract(const Duration(minutes: 18)),
+        time: DateTime.now().subtract(const Duration(hours: 12)),
       ),
     );
     await EmotionCoordinates.tickDecay('character');

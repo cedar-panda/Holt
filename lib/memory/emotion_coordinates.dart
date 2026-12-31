@@ -31,7 +31,7 @@ import 'database.dart';
 ///   < 10 → 自然消散
 ///   10~84 → 標準衰減（濃度高掉慢）
 ///   ≥ 85 → 不自然衰減，需事件消解
-///   期待感特殊：90min 線性歸零；開新窗口不減半
+///   期待感特殊：從上限 80 起 48h 線性歸零；開新窗口不減半
 ///
 /// ## 交互衰減
 ///   安全感 > 60 → 負面衰減加速 ×1.3
@@ -205,8 +205,8 @@ class EmotionCoordinates {
   /// 同型併點窗口（小時）
   static const int kMergeWindowHours = 6;
 
-  /// 期待感完全消退時長（分鐘）
-  static const double kAnticipationFadeMinutes = 90;
+  /// 期待感從上限完全消退的時長（小時）
+  static const double kAnticipationFadeHours = 48;
 
   /// 長期進度條滑動窗口（天）
   static const int kSlidingWindowDays = 7;
@@ -585,11 +585,13 @@ class EmotionCoordinates {
     }
 
     for (final p in points) {
-      // ═══ 期待感專屬衰減：90min 線性歸零 ═══
+      // ═══ 期待感專屬衰減：48h 線性歸零 ═══
       if (p.type == '期待感') {
         final mins = now.difference(p.updatedAt).inMinutes;
         if (mins <= 0) continue;
-        final next = p.concentration - (100 / kAnticipationFadeMinutes) * mins;
+        final next =
+            p.concentration -
+            kAnticipationCap / (kAnticipationFadeHours * 60) * mins;
         await db.update(
           'emotion_points',
           next < kDissipateBelow
