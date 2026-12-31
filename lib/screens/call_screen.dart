@@ -1664,41 +1664,8 @@ class _CallScreenState extends State<CallScreen>
           _handlePoorSignal();
         }
       };
-      pipeline.onConfigurationFailure = (reason) {
-        if (!mounted ||
-            _popped ||
-            serial != _turnSerial ||
-            !identical(_pipeline, pipeline)) {
-          return;
-        }
-        final firstFailure = _ttsConfigurationError == null;
-        if (firstFailure) {
-          unawaited(
-            _persistCallFailure(
-              Exception('TTS: $reason'),
-              trigger: 'call_tts_configuration',
-            ),
-          );
-        }
-        setState(() {
-          _ttsConfigurationError = reason;
-          _captionWaitForAudio = false;
-          _statusText = _idleHint();
-          if (firstFailure) {
-            _chatLog.add(
-              _CallMessage(
-                text: L.pick(
-                  en: '⚠ Voice output needs attention: $reason',
-                  zhTW: '⚠ 語音輸出需要設定：$reason',
-                  zhCN: '⚠ 语音输出需要设置：$reason',
-                ),
-                isUser: false,
-                isError: true,
-              ),
-            );
-          }
-        });
-      };
+      pipeline.onConfigurationFailure = (reason) =>
+          _handleTtsConfigurationFailure(pipeline, serial, reason);
       // 播放振幅 → 聲波
       void levelSync() {
         if (_micState == _MicState.speaking || pipeline.speaking.value) {
@@ -2340,6 +2307,46 @@ class _CallScreenState extends State<CallScreen>
     );
   }
 
+  void _handleTtsConfigurationFailure(
+    SentenceTtsPipeline pipeline,
+    int serial,
+    String reason,
+  ) {
+    if (!mounted ||
+        _popped ||
+        serial != _turnSerial ||
+        !identical(_pipeline, pipeline)) {
+      return;
+    }
+    final firstFailure = _ttsConfigurationError == null;
+    if (firstFailure) {
+      unawaited(
+        _persistCallFailure(
+          Exception('TTS: $reason'),
+          trigger: 'call_tts_configuration',
+        ),
+      );
+    }
+    setState(() {
+      _ttsConfigurationError = reason;
+      _captionWaitForAudio = false;
+      _statusText = _idleHint();
+      if (firstFailure) {
+        _chatLog.add(
+          _CallMessage(
+            text: L.pick(
+              en: '⚠ Voice output needs attention: $reason',
+              zhTW: '⚠ 語音輸出需要設定：$reason',
+              zhCN: '⚠ 语音输出需要设置：$reason',
+            ),
+            isUser: false,
+            isError: true,
+          ),
+        );
+      }
+    });
+  }
+
   /// 直接說一段話（來電開場白）
   Future<void> _speakDirect(String text) async {
     if (!mounted || _popped || !_bootstrapReady) return;
@@ -2408,6 +2415,8 @@ class _CallScreenState extends State<CallScreen>
           _handlePoorSignal();
         }
       };
+      pipeline.onConfigurationFailure = (reason) =>
+          _handleTtsConfigurationFailure(pipeline, serial, reason);
       void levelSync() => _level.value = pipeline.amplitude.level.value;
       amplitudeListener = levelSync;
       pipeline.amplitude.level.addListener(levelSync);
