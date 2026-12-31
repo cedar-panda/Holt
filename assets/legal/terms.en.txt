@@ -2,7 +2,7 @@ Version 1.0
 
 1. Nature of the product
 
-Holt is a free, open-source, local-first AI interaction application maintained by an individual developer. It provides AI conversation, role-play, memory management and related features. Holt does not operate its own AI model service. Users may configure third-party model services, API keys or local models.
+Holt is a free, open-source, local-first AI interaction application maintained by an individual developer. It provides AI conversation, role-play, memory management and related features. Holt does not operate its own AI model service. Users may configure third-party model services, API keys or local models. Holt is a client installed on the user's device. The maintainer does not receive or store conversations between users and models.
 
 2. Eligibility
 
@@ -12,9 +12,11 @@ The official Holt distribution is intended for people aged eighteen or older. Us
 
 Users must comply with applicable law and bear the responsibilities imposed by law for content they enter, import, generate, store, use or distribute. When using third-party model services, users must comply with their use policies and must not engage in unlawful activity, fraud, infringement of others' rights or child sexual exploitation.
 
+Users must not use Holt to generate, store or distribute sexual content involving minors. This prohibition applies to real people and fictional characters alike, with no exception for fiction or role-play.
+
 4. Third-party services
 
-Users choose and configure their APIs, model providers or compatible endpoints. Users must satisfy the eligibility requirements and comply with each provider's terms, content policies, privacy policies, permitted purposes and regional restrictions. Third-party pricing, charges, usage limits, model updates, discontinuation, account actions and data handling are determined by the respective providers.
+Users choose and configure their APIs, model providers or compatible endpoints. Users must satisfy the eligibility requirements and comply with each provider's terms, content policies, privacy policies, permitted purposes and regional restrictions. When a remote model is used, conversation content is sent from the device directly to the service configured by the user, without passing through the maintainer. Third-party pricing, charges, usage limits, model updates, discontinuation, account actions and data handling are determined by the respective providers.
 
 5. Charges
 
@@ -35,3 +37,5 @@ Holt's source code is provided under GNU AGPL-3.0. Third-party components remain
 9. Changes and discontinuing use
 
 These terms may be updated in response to product changes, third-party service policies or legal requirements. Material changes will require renewed confirmation. Users may decline and discontinue using the interactive features of the official distribution while retaining access to export existing local data or uninstall the application. Users may stop using Holt at any time.
+
+Questions about these terms may be sent to wrenmyco@proton.me.
