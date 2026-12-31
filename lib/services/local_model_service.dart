@@ -219,21 +219,6 @@ class LocalModelService implements ApiAdapter {
     }
   }
 
-  /// 根據設備狀態推薦模型
-  /// 選可用記憶體能舒服跑的最大模型（available > usage × 1.3）
-  static Future<LocalModelInfo?> recommendModel() async {
-    final available = await getAvailableRam();
-    final storage = await getAvailableStorage();
-
-    for (final model in availableModels.reversed) {
-      final estimatedUsage = (model.sizeBytes * 1.3).round();
-      if (available >= estimatedUsage * 1.3 && storage >= model.sizeBytes * 2) {
-        return model;
-      }
-    }
-    return null;
-  }
-
   /// 檢查設備是否能跑指定模型
   /// 使用 MemAvailable（實際可用），不看 MemTotal（總量騙人）。
   /// 預估運行佔用 ≈ 模型檔案 × 1.3（weights + KV cache + overhead）。
@@ -847,20 +832,6 @@ class LocalModelService implements ApiAdapter {
 
     // 從星標移除
     await _removeStar(key);
-  }
-
-  /// 獲取已下載模型佔用的總空間
-  static Future<int> totalDownloadedSize() async {
-    int total = 0;
-    for (final model in await getAllModels()) {
-      if (!await isDownloaded(model.key)) continue;
-      final path = await modelPath(model.key);
-      final file = File(path);
-      if (await file.exists()) {
-        total += await file.length();
-      }
-    }
-    return total;
   }
 
   // ─────────────────────────────────────────────

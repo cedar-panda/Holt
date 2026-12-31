@@ -1266,11 +1266,7 @@ class BioClockService {
   // G. 疲勞追蹤（作息偏差 → 健康影響）
   // ─────────────────────────────────────────────
 
-  /// 舊版 API 保留給既有呼叫點；v2 不再從聊天時間推測疲勞或健康狀況。
-  static Future<void> recordLastChatTime(String characterId) async {}
-
-  static Future<int> fatigueLevel(String characterId) async => 0;
-
+  /// v2 不再從聊天時間推測疲勞或健康狀況。
   static Future<String> fatiguePrompt(String characterId) async => '';
 
   static Future<DeferredPrompt> dayPhasePrompt(

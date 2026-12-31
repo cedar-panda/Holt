@@ -947,24 +947,6 @@ class ShopService {
     }
   }
 
-  /// 送禮掛起流程用：僅扣款不入包（發送時才 grant，取消時 refund）
-  static Future<bool> purchasePending(
-    ShopItem item, {
-    String userPersonaId = 'default',
-  }) => ScratchService.spendUser(item.price, userPersonaId);
-
-  static Future<void> refundPending(
-    int price, {
-    String userPersonaId = 'default',
-  }) => ScratchService.earnUser(price, userPersonaId);
-
-  /// 公開發放入口（掛起送出時：owner=角色id、givenBy=用戶暱稱）
-  static Future<void> grantToBackpack(
-    String ownerId,
-    String itemId,
-    String givenBy,
-  ) => _grantToBackpack(ownerId, itemId, givenBy);
-
   /// 從背包移出一件（送出/回收共用）。行不存在返回 false。
   static Future<bool> removeOne(int rowId) async {
     final db = await DatabaseHelper.database;

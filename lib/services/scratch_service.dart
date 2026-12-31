@@ -26,8 +26,6 @@ class ScratchService {
   static const int _dailyGrant = 30;
   static const String _replayLabel = '再來一張';
 
-  static final StreamController<int> _userCoinsChanged =
-      StreamController<int>.broadcast();
   static final StreamController<UserPersonaCoinsChanged>
   _userPersonaCoinsChanged =
       StreamController<UserPersonaCoinsChanged>.broadcast();
@@ -40,7 +38,6 @@ class ScratchService {
   // cannot poison all later wallet work.
   static Future<void> _serialTail = Future<void>.value();
 
-  static Stream<int> get userCoinsChanged => _userCoinsChanged.stream;
   static Stream<UserPersonaCoinsChanged> get userPersonaCoinsChanged =>
       _userPersonaCoinsChanged.stream;
   static Stream<CharacterCoinsChanged> get characterCoinsChanged =>
@@ -85,9 +82,7 @@ class ScratchService {
       _userPersonaCoinsChanged.add(
         UserPersonaCoinsChanged(userPersonaId: userPersonaId, coins: value),
       );
-    } else if (accountId == userAccountId) {
-      _userCoinsChanged.add(value);
-    } else {
+    } else if (accountId != userAccountId) {
       _characterCoinsChanged.add(
         CharacterCoinsChanged(characterId: accountId, coins: value),
       );
@@ -386,14 +381,6 @@ class ScratchService {
   static Future<int> getUserCoins([String userPersonaId = 'default']) async {
     final accountId = await prepareUserAccountId(userPersonaId);
     return getCoins(accountId);
-  }
-
-  static Future<void> setUserCoins(
-    int value, [
-    String userPersonaId = 'default',
-  ]) async {
-    final accountId = await prepareUserAccountId(userPersonaId);
-    await setCoins(accountId, value);
   }
 
   static Future<bool> spendUser(

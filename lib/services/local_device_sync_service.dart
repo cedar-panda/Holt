@@ -877,7 +877,6 @@ class LocalDeviceSyncHost {
        _onProgress = onProgress;
 
   int get port => _server.port;
-  bool get isUsed => _used;
   bool get isClosed => _closed;
 
   void _startPairingTimer() {

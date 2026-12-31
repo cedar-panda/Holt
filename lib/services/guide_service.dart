@@ -78,11 +78,6 @@ abstract final class GuideService {
     return conversation;
   }
 
-  static Future<List<Message>> loadMessages() async {
-    await ensureConversation();
-    return DatabaseHelper.getMessages(conversationId);
-  }
-
   static Future<Conversation> createSessionConversation({
     required String conversationId,
     required String title,
@@ -163,19 +158,6 @@ abstract final class GuideService {
         ).nextInt(candidates.length)];
     _lastLocalGreeting = result;
     return result;
-  }
-
-  static Future<void> ensureLocalGreeting(String userName) async {
-    final messages = await loadMessages();
-    if (messages.isNotEmpty) return;
-    await DatabaseHelper.insertMessage(
-      Message(
-        conversationId: conversationId,
-        characterId: characterId,
-        text: localGreeting(userName: userName),
-        isUser: false,
-      ),
-    );
   }
 
   static final RegExp _imageTopicRe = RegExp(

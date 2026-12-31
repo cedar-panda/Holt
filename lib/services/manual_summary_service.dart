@@ -17,7 +17,6 @@ import 'rp_worldbook_service.dart';
 import 'context_compressor.dart';
 import 'image_description_service.dart';
 import 'api_adapter.dart';
-import 'local_ai_service.dart';
 import 'settings/api_settings.dart';
 import 'settings/memory_settings.dart';
 import 'settings/user_settings.dart';
@@ -421,7 +420,6 @@ class ManualSummaryService {
         charName: charName,
         contextMode: contextMode,
       );
-      final source = await MemorySettings.getSummarySource();
       final rpArchiveContext = contextMode == ContextMode.rp
           ? await ContextCompressor.buildRpArchiveContext(
               characterId: characterId,
@@ -439,29 +437,6 @@ class ManualSummaryService {
               'source_message_end_id': sourceMessageEndId,
             })
           : '';
-      if (source == 'local' && LocalAiService.isReady) {
-        final local = LocalAiService();
-        return await local.sendMessage(
-          messages: [
-            {
-              'role': 'user',
-              'content': _buildUserPrompt(
-                excerpt,
-                userName,
-                charName,
-                previousSummary,
-                contextMode,
-                reviseExistingSummary: reviseExistingSummary,
-                rpArchiveContext: rpArchiveContext,
-                rpSourceRange: rpSourceRange,
-              ),
-            },
-          ],
-          model: 'local',
-          systemPrompt: systemPrompt,
-        );
-      }
-
       var model = await MemorySettings.getSummaryModel();
       if (model.isEmpty) {
         model = await ApiSettings.getModel();

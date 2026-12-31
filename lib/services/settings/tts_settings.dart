@@ -81,16 +81,6 @@ class TtsSettings {
     return localeId;
   }
 
-  /// 循環到下一個語言
-  static String nextSttLocale(String current) {
-    for (int i = 0; i < sttLocales.length; i++) {
-      if (sttLocales[i].$1 == current) {
-        return sttLocales[(i + 1) % sttLocales.length].$1;
-      }
-    }
-    return sttLocales[0].$1;
-  }
-
   static Future<void> saveTtsProvider(String v) async {
     final p = await SharedPreferences.getInstance();
     await p.setString(_keyTtsProvider, v);

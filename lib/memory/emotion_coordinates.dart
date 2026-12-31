@@ -510,18 +510,6 @@ class EmotionCoordinates {
     return rows.map(EmotionPoint.fromMap).toList();
   }
 
-  /// 事件消解：模型判定「真的過了」時調用
-  static Future<void> resolvePoint(int id) async {
-    await _ensureTable();
-    final db = await DatabaseHelper.database;
-    await db.update(
-      'emotion_points',
-      {'status': 'resolved', 'updated_at': DateTime.now().toIso8601String()},
-      where: 'id = ? AND $_activeDimensionFilter',
-      whereArgs: [id],
-    );
-  }
-
   // ─────────────────────────────────────────────
   // 新窗口：期待感 ÷2
   // ─────────────────────────────────────────────
@@ -1707,13 +1695,6 @@ class EmotionCoordinates {
       _ => canonical,
     };
   }
-
-  // ─────────────────────────────────────────────
-  // 時間戳格式（V2 簡化）
-  // ─────────────────────────────────────────────
-
-  /// 簡化時間戳：「18日，20點」
-  static String shortTimestamp(DateTime dt) => '${dt.day}日，${dt.hour}點';
 
   // ─────────────────────────────────────────────
   // 研究用導出

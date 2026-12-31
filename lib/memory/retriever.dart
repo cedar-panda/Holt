@@ -66,10 +66,6 @@ class Retriever {
   static int triggeredCountFor(String windowId) =>
       _triggeredCountByWindow[_scope(windowId)] ?? 0;
 
-  static List<String> injectionLogFor(String windowId) => List.unmodifiable(
-    _injectionLogsByWindow[_scope(windowId)] ?? const <String>[],
-  );
-
   /// 記憶深處閃回每輪最多幾個詞。
   static const int _deepSparkMaxWords = 2;
 

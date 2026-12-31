@@ -1201,18 +1201,6 @@ class CharacterTimelineService {
     return id != 0;
   }
 
-  /// 確認一次性事件
-  static Future<void> confirmEvent(int id) async {
-    await _ensureTable();
-    final db = await DatabaseHelper.database;
-    await db.update(
-      'character_timeline',
-      {'confirmed': 1, 'updated_at': DateTime.now().toIso8601String()},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-  }
-
   /// 獲取所有狀態（state 類）
   static Future<List<Map<String, dynamic>>> getStates(
     String characterId,
@@ -1280,21 +1268,6 @@ class CharacterTimelineService {
           : 'created_at DESC, id DESC',
       limit: limit,
     );
-  }
-
-  /// 獲取所有 week_group（UI 時間線用）
-  static Future<List<String>> getWeekGroups(String characterId) async {
-    await _ensureTable();
-    final db = await DatabaseHelper.database;
-    final rows = await db.rawQuery(
-      '''
-      SELECT DISTINCT week_group FROM character_timeline
-      WHERE character_id = ? AND type = 'event' AND confirmed = 1
-      ORDER BY week_group DESC
-    ''',
-      [characterId],
-    );
-    return rows.map((r) => r['week_group'] as String).toList();
   }
 
   // ─────────────────────────────────────────────
@@ -1503,24 +1476,6 @@ class CharacterTimelineService {
     if (expiredPeriods > 0) {
       if (kDebugMode) debugPrint('時間線維護：移除過期的推算經期狀態');
     }
-  }
-
-  // ─────────────────────────────────────────────
-  // 工具
-  // ─────────────────────────────────────────────
-
-  /// 導出完整數據
-  static Future<List<Map<String, dynamic>>> exportAll(
-    String characterId,
-  ) async {
-    await _ensureTable();
-    final db = await DatabaseHelper.database;
-    return db.query(
-      'character_timeline',
-      where: 'character_id = ?',
-      whereArgs: [characterId],
-      orderBy: 'created_at DESC',
-    );
   }
 }
 

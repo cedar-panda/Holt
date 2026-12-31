@@ -20,7 +20,6 @@ import '../services/token_estimator.dart';
 import '../services/token_tracker.dart';
 import '../services/api_adapter.dart';
 import '../services/app_error_log_service.dart';
-import '../services/local_ai_service.dart';
 import '../services/image_description_service.dart';
 import '../services/locale_strings.dart';
 import '../services/recall_text_matcher.dart';
@@ -45,13 +44,6 @@ class ContextCompressor {
   static const int rpStoryContextMaxChars = 1800;
   static const int rpContinuationRecallReserveChars = 400;
 
-  /// Legacy diagnostic value kept for old debug consumers. Recall labels are
-  /// no longer evicted by a token cap; only matched event segments are sent to
-  /// the chat model, so retaining the complete local index does not enlarge a
-  /// normal prompt.
-  @Deprecated('RP recall labels are retained without a storage token cap.')
-  static const int keywordCapTokens =
-      DatabaseHelper.contextKeywordIndexTokenCap;
   static const int latestSummaryBlocksForPrompt = 4;
 
   /// A message-count trigger is an explicit user-selected cadence. It must not
@@ -1350,37 +1342,6 @@ Rules:
       tokenCount: TokenEstimator.estimate(revisedFull),
     );
     return revisedFull;
-  }
-
-  /// Debug 修正：覆蓋 keyword block 保存的舊摘要快照，並重新提取關鍵詞。
-  static Future<String> reviseKeywordSourceSummary({
-    required int id,
-    required String characterId,
-    required String originalSummary,
-    required String issue,
-  }) async {
-    final revised = await _reviseSummaryText(
-      characterId: characterId,
-      originalSummary: originalSummary,
-      issue: issue,
-      requireFullFormat: true,
-    );
-    if (revised.isEmpty) return '';
-
-    final isEn = L.locale == 'en';
-    final keywords = await callSummaryModel(
-      characterId: characterId,
-      systemPrompt: isEn ? _keywordPromptEn : _zhPrompt(_keywordPromptZh),
-      userMessage: revised,
-    );
-    final filtered = await _filterKeywordText(keywords, characterId);
-    await DatabaseHelper.updateContextKeywordBlock(
-      id: id,
-      keywords: filtered,
-      tokenCount: TokenEstimator.estimate(filtered),
-      sourceSummaryContent: revised,
-    );
-    return revised;
   }
 
   /// Debug 修正：只修 keyword block 來源摘要中的單段，不把整塊摘要送給模型。
@@ -3067,20 +3028,6 @@ Output valid JSON only: {"summary":"","timeline":[{"type":"state","subject":"cha
     var model = '';
     var provider = '';
     try {
-      final source = await MemorySettings.getSummarySource();
-
-      if (source == 'local' && LocalAiService.isReady) {
-        onResolved?.call('local', 'local');
-        final local = LocalAiService();
-        return await local.sendMessage(
-          messages: [
-            {'role': 'user', 'content': userMessage},
-          ],
-          model: 'local',
-          systemPrompt: systemPrompt,
-        );
-      }
-
       model = await MemorySettings.getSummaryModel();
       if (model.isEmpty) {
         model = await ApiSettings.getModel();

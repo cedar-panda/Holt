@@ -157,14 +157,6 @@ class ApiSettings {
     }
   }
 
-  static Future<void> saveApiKey(String key) async {
-    await saveOpenRouterApiKey(key);
-  }
-
-  static Future<String> getApiKey() async {
-    return getApiKeyForProvider(await getApiProvider());
-  }
-
   static Future<void> saveOpenRouterApiKey(String key) async {
     await SecureStore.write(_keyOpenRouterApiKey, key);
     await SecureStore.delete(_keyLegacyApiKey);
@@ -475,23 +467,9 @@ class ApiSettings {
     await saveApiProvider(provider);
   }
 
-  static Future<void> saveSystemPrompt(String prompt) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_keySystemPrompt, prompt);
-  }
-
   static Future<String> getSystemPrompt() async {
     final p = await SharedPreferences.getInstance();
     return p.getString(_keySystemPrompt) ?? '';
-  }
-
-  static Future<void> saveSystemPromptFor(
-    ContextMode mode,
-    String prompt,
-  ) async {
-    if (mode == ContextMode.daily) return saveSystemPrompt(prompt);
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_keyRpSystemPrompt, prompt);
   }
 
   static Future<String> getSystemPromptFor(ContextMode mode) async {

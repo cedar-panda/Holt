@@ -1423,22 +1423,8 @@ class KeepAliveService {
     return prefs.getString(_keyActiveConvId);
   }
 
-  static Future<String?> getActiveCharId() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_keyActiveCharId);
-  }
-
   final _heartbeatController = StreamController<KeepAliveHeartbeat>.broadcast();
   Stream<KeepAliveHeartbeat> get heartbeatStream => _heartbeatController.stream;
-
-  Future<void> forcePing() => _ping();
-
-  Future<void> setHeartbeatFromChat(
-    int value, {
-    required String characterId,
-  }) async {
-    await _saveHeartbeat(characterId, value);
-  }
 
   static String heartbeatPrompt() {
     const name = r'$name';

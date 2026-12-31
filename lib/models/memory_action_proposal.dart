@@ -62,7 +62,6 @@ class MemoryActionProposal {
       status == statusSnoozed ||
       status == statusFailed;
 
-  bool get isSnoozed => status == statusSnoozed;
   bool get isStale => status == statusStale;
 
   List<Map<String, dynamic>> get targetSnapshots {

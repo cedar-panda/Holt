@@ -9,10 +9,8 @@
 ///   UserSettings     → settings/user_settings.dart     （用戶檔案、角色、雜項）
 ///
 /// 替換對照（全局搜尋替換即可）：
-///   SettingsManager.saveApiKey         → ApiSettings.saveApiKey
 ///   SettingsManager.getApiProvider     → ApiSettings.getApiProvider
 ///   SettingsManager.buildAdapter       → ApiSettings.buildAdapter
-///   SettingsManager.getMemorySummarize → MemorySettings.getWindowSummaryEnabled
 ///   SettingsManager.getEnablePromptCaching → MemorySettings.getEnablePromptCaching
 ///   SettingsManager.getTtsProvider     → TtsSettings.getTtsProvider
 ///   SettingsManager.saveThemePreset    → ThemeSettings.saveThemePreset

@@ -1,12 +1,9 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'settings/api_settings.dart';
-import 'sticker_service.dart';
 import 'locale_strings.dart';
-import '../memory/database.dart';
 import 'cache/aihubmix_cache_policy.dart';
 import 'cache/claude_cache_policy.dart';
 import 'cache/deepinfra_cache_policy.dart';
-import 'cache/deepseek_cache_policy.dart';
 import 'cache/gemini_cache_policy.dart';
 
 enum CacheThresholdKind {
@@ -62,12 +59,6 @@ class TokenEstimator {
     return cacheThresholdInfoForModel(provider: provider, model: model);
   }
 
-  /// 舊呼叫點的相容層。`0` 表示沒有可驗證的固定門檻，不可當成
-  /// 「任何內容都已達標」。新 UI 應使用 [cacheThresholdInfo]。
-  static Future<int> cacheThreshold() async {
-    return (await cacheThresholdInfo()).minimumTokens ?? 0;
-  }
-
   /// 取得目前 provider 真正會送出的模型名。
   /// Bedrock / DeepSeek 等 provider 不一定使用通用 model key。
   static Future<String> currentModelForProvider([String? provider]) async {
@@ -105,17 +96,6 @@ class TokenEstimator {
         return ApiSettings.getModel();
     }
   }
-
-  /// 指定 provider/model 的緩存最低門檻。沒有公開固定值時回傳 0。
-  static int cacheThresholdForModel({
-    required String provider,
-    required String model,
-  }) =>
-      cacheThresholdInfoForModel(
-        provider: provider,
-        model: model,
-      ).minimumTokens ??
-      0;
 
   /// 官方文件規則表（2026-09）。不用一個虛構的 1024 當全域預設。
   static CacheThresholdInfo cacheThresholdInfoForModel({
@@ -307,17 +287,6 @@ class TokenEstimator {
   //  保活資格判斷
   // ═══════════════════════════════════════════════════════
 
-  /// 判斷當前模型是否支持保活（= 已確認有 1 小時 cache TTL）。
-  /// Claude 家族走 Anthropic cache_control ttl:1h。
-  /// Gemini 舊模型可走 cachedContents ttl:3600s；Gemini 4 的隱式快取
-  /// 沒有可由客戶端延續的 TTL，因此不屬於關窗保活。
-  /// 其它模型即使有自動 cache，也不做關窗保活。
-  static Future<bool> supportsKeepAlive() async {
-    final provider = (await ApiSettings.getApiProvider()).toLowerCase();
-    final model = await currentModelForProvider(provider);
-    return supportsCloseWindowKeepAlive(provider: provider, model: model);
-  }
-
   /// 是否支持關窗保活。
   /// 只收已確認 1h TTL 的路線：Claude cache_control / Gemini cachedContents。
   static bool supportsCloseWindowKeepAlive({
@@ -359,9 +328,6 @@ class TokenEstimator {
   }) {
     return ClaudeCachePolicy.matches(provider: provider, model: model);
   }
-
-  static bool isDeepSeekAutomaticCacheProvider(String provider) =>
-      DeepSeekCachePolicy.isDirectProvider(provider);
 
   static CacheThresholdInfo? _aihubMixCacheThreshold(String model) {
     if (AihubMixCachePolicy.supportsPromptCacheKey(model)) {
@@ -445,44 +411,5 @@ class TokenEstimator {
       }
       return '${L.pick(en: '', zhTW: '【用戶檔案】')}${parts.join(L.pick(en: '', zhTW: '，'))}';
     }
-  }
-
-  /// 估算可緩存的靜態 prompt 總量：人設卡 + 用戶檔案 + 表情包
-  /// （記憶與時間走動態注入，不算在內）
-  /// 可用 override 帶入編輯中的即時值
-  static Future<int> staticTotal({
-    String? cardDescription,
-    String? profileNickname,
-    String? profilePronouns,
-    String? profileBio,
-    String? characterId,
-  }) async {
-    final sysPrompt = await ApiSettings.getSystemPrompt();
-    final charData = await DatabaseHelper.getCharacter(
-      characterId ?? 'default',
-    );
-    final charDesc = charData?['description'] as String? ?? '';
-    final combinedDesc =
-        (sysPrompt.isNotEmpty ? '$sysPrompt\n\n' : '') +
-        (charDesc.isNotEmpty
-            ? '${L.pick(en: '【Character Profile】', zhTW: '【角色設定】')}\n$charDesc'
-            : '');
-    final desc = cardDescription ?? combinedDesc;
-    final profile = await buildProfilePrompt(
-      nickname: profileNickname,
-      pronouns: profilePronouns,
-      bio: profileBio,
-    );
-    String sticker = '';
-    try {
-      sticker = await StickerService.buildStickerPrompt(
-        characterId: characterId ?? 'default',
-      );
-    } catch (_) {}
-
-    final parts = <String>[desc];
-    if (profile.isNotEmpty) parts.add(profile);
-    if (sticker.isNotEmpty) parts.add(sticker);
-    return estimate(parts.join('\n\n'));
   }
 }

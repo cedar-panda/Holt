@@ -704,36 +704,6 @@ extension DatabaseGroupChatsExtension on DatabaseHelper {
     );
   }
 
-  static Future<Map<String, String>> getLatestGroupPreviews() async {
-    final db = await DatabaseHelper.database;
-    final rows = await db.rawQuery('''
-      SELECT m.group_id, m.speaker_name, m.is_user, m.event_kind, m.text
-      FROM group_messages m
-      INNER JOIN (
-        SELECT group_id, MAX(id) AS max_id
-        FROM group_messages
-        GROUP BY group_id
-      ) latest ON m.group_id = latest.group_id AND m.id = latest.max_id
-    ''');
-    final result = <String, String>{};
-    for (final row in rows) {
-      final gid = row['group_id']?.toString() ?? '';
-      final text = (row['text']?.toString() ?? '')
-          .replaceAll(RegExp(r'\s+'), ' ')
-          .trim();
-      if (gid.isEmpty || text.isEmpty) continue;
-      final eventKind = (row['event_kind']?.toString() ?? '').trim();
-      if (eventKind.isNotEmpty) {
-        result[gid] = text;
-        continue;
-      }
-      final isUser = (row['is_user'] as num?)?.toInt() == 1;
-      final speaker = row['speaker_name']?.toString().trim() ?? '';
-      result[gid] = isUser || speaker.isEmpty ? text : '$speaker：$text';
-    }
-    return result;
-  }
-
   /// 更新單一成員在群聊內對「1v1 單聊記憶」的調用權限（隔離／默契／全開）。
   static Future<GroupChat?> updateMemberSoloMemoryMode({
     required String groupId,

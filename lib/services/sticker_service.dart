@@ -171,11 +171,6 @@ class StickerService {
     return isGlobalModelCollectEnabled();
   }
 
-  static Future<void> setModelCollectEnabled(
-    String characterId,
-    bool enabled,
-  ) => setCharacterModelCollectOverride(characterId, enabled);
-
   static Future<int> getModelCollectLimit(String characterId) async {
     final id = characterId.trim();
     if (id.isEmpty) return defaultModelCollectLimit;

@@ -80,11 +80,6 @@ class ThemeSettings {
     return p.getBool(_keySplashFollowsFestivals) ?? true;
   }
 
-  static Future<void> saveDarkMode(bool v) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setBool(_keyDarkMode, v);
-  }
-
   static Future<bool> getDarkMode() async {
     final p = await SharedPreferences.getInstance();
     return p.getBool(_keyDarkMode) ?? false;
@@ -524,14 +519,6 @@ class ThemeSettings {
   static Future<String?> getCustomColor(String key) async {
     final p = await SharedPreferences.getInstance();
     return p.getString('custom_color_$key');
-  }
-
-  static Future<void> clearCustomColors() async {
-    final p = await SharedPreferences.getInstance();
-    final keys = p.getKeys().where((k) => k.startsWith('custom_color_'));
-    for (final k in keys) {
-      await p.remove(k);
-    }
   }
 
   // ═══ 字體 ═══

@@ -67,8 +67,6 @@ class YanciTheme {
   static ThemePreset get preset => _preset;
   static String get presetId => _preset.id;
   static bool get isDark => _preset.isDark;
-  static String get fontChinese => _fontChinese;
-  static String get fontEnglish => _fontEnglish;
   static double get fontScale => _fontScale;
 
   // ═══ Setters ═══
@@ -133,9 +131,6 @@ class YanciTheme {
   // 顏色（全部從 preset 讀）
   // ═══════════════════════════════════
 
-  static Color get bgPink => _preset.bg1;
-  static Color get bgLavender => _preset.bg2;
-  static Color get bgSkyBlue => _preset.bg3;
   static Color get bgMint => _preset.bg4;
   static List<Color> get backgroundGradient => _preset.gradient;
 
@@ -482,7 +477,6 @@ class YanciTheme {
   static const double spacingMd = 16.0;
   static const double spacingLg = 24.0;
   static const double spacingXl = 32.0;
-  static const double spacingXxl = 48.0;
 
   // ═══════════════════════════════════
   // 圓角

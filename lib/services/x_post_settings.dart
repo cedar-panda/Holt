@@ -13,7 +13,6 @@ import 'locale_strings.dart';
 class XPostSettings {
   /// X API 功能總旗標。角色仍需在自己的人設卡內完成連接並個別啟用。
   static const bool featureEnabled = true;
-  static const bool showEntry = featureEnabled;
 
   static const int maxDailyLimit = 20;
   static const int defaultDailyLimit = 20;

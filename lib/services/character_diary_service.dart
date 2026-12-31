@@ -258,7 +258,4 @@ Do not explain the action in the visible reply. If you do not want to write, out
     if (runes.length <= maxRunes) return value;
     return String.fromCharCodes(runes.take(maxRunes));
   }
-
-  @visibleForTesting
-  static RegExp get completedDiaryPattern => _completedDiary;
 }

@@ -519,9 +519,6 @@ class ToolDefinition {
 class ToolRegistry {
   final Map<String, ToolDefinition> _definitions = <String, ToolDefinition>{};
 
-  Iterable<ToolDefinition> get definitions =>
-      List<ToolDefinition>.unmodifiable(_definitions.values);
-
   ToolDefinition? lookup(String name) => _definitions[name];
 
   void register(ToolDefinition definition, {bool replace = false}) {
@@ -530,8 +527,6 @@ class ToolRegistry {
     }
     _definitions[definition.name] = definition;
   }
-
-  bool unregister(String name) => _definitions.remove(name) != null;
 }
 
 abstract interface class ToolPermissionPolicy {

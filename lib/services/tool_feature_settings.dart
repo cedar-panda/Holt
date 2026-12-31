@@ -548,12 +548,6 @@ abstract final class ToolFeatureSettings {
 
   static Future<void> setShopEnabled(bool value) => _setEconomy(value);
 
-  static Future<void> setScratchEnabled(bool value) => _setEconomy(value);
-
-  static Future<void> setTransferEnabled(bool value) => _setEconomy(value);
-
-  static Future<void> setCoinSnapshotEnabled(bool value) => _setEconomy(value);
-
   static Future<void> setDiaryEnabled(bool value) =>
       _set(_diaryKey, value, (current) {
         return current.copyWith(diaryEnabled: value);

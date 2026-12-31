@@ -100,57 +100,21 @@ class L {
   );
 
   static const Map<String, Map<String, String>> _strings = {
-    'nav_api': {'zh_TW': 'API', 'zh_CN': 'API', 'en': 'API'},
-    'nav_usage': {'zh_TW': '用量', 'zh_CN': '用量', 'en': 'Usage'},
-    'nav_memory': {'zh_TW': '記憶', 'zh_CN': '记忆', 'en': 'Memory'},
     'nav_chat': {'zh_TW': '首頁', 'zh_CN': '首页', 'en': 'Home'},
-    'nav_settings': {'zh_TW': '設定', 'zh_CN': '设定', 'en': 'Settings'},
     'nav_character': {'zh_TW': '角色', 'zh_CN': '角色', 'en': 'Chars'},
     'nav_me': {'zh_TW': '我的', 'zh_CN': '我的', 'en': 'Me'},
-    'me_character_card': {'zh_TW': '人設卡', 'zh_CN': '人设卡', 'en': 'Characters'},
-    'me_user_profile': {'zh_TW': '檔案', 'zh_CN': '档案', 'en': 'Profile'},
     'me_sticker': {'zh_TW': '我的表情庫', 'zh_CN': '我的表情库', 'en': 'My Stickers'},
-    'me_theme': {'zh_TW': '主題工坊', 'zh_CN': '主题工坊', 'en': 'Theme Studio'},
-    'me_theme_sub': {
-      'zh_TW': '主題色 · 氣泡 · 外觀',
-      'zh_CN': '主题色 · 气泡 · 外观',
-      'en': 'Colors · Bubbles · Appearance',
-    },
-    'chat_empty': {'zh_TW': '說點什麼吧', 'zh_CN': '说点什么吧', 'en': 'Say something'},
     'chat_edit': {'zh_TW': '編輯消息', 'zh_CN': '编辑消息', 'en': 'Edit Message'},
     'chat_save': {'zh_TW': '保存', 'zh_CN': '保存', 'en': 'Save'},
     'chat_resend': {'zh_TW': '重新發送', 'zh_CN': '重新发送', 'en': 'Resend'},
     'chat_cancel': {'zh_TW': '取消', 'zh_CN': '取消', 'en': 'Cancel'},
     'chat_copy': {'zh_TW': '複製', 'zh_CN': '复制', 'en': 'Copy'},
     'chat_copied': {'zh_TW': '已複製', 'zh_CN': '已复制', 'en': 'Copied'},
-    'chat_image_hint': {
-      'zh_TW': '已選擇圖片，輸入文字後一起發送',
-      'zh_CN': '已选择图片，输入文字后一起发送',
-      'en': 'Image selected, type to send together',
-    },
-    'chat_thinking': {'zh_TW': '思考', 'zh_CN': '思考', 'en': 'Thinking'},
     'chat_thinking_tree': {
       'zh_TW': 'Thinking',
       'zh_CN': 'Thinking',
       'en': 'Thinking',
     },
-    'chat_thinking_toggle': {
-      'zh_TW': 'Thinking',
-      'zh_CN': 'Thinking',
-      'en': 'Thinking',
-    },
-    'chat_memory_noted': {
-      'zh_TW': '📝 已記下',
-      'zh_CN': '📝 已记下',
-      'en': '📝 Noted',
-    },
-    'chat_error': {'zh_TW': '出錯了', 'zh_CN': '出错了', 'en': 'Error'},
-    'chat_swipe_delete': {
-      'zh_TW': '← 滑動刪除',
-      'zh_CN': '← 滑动删除',
-      'en': '← Swipe to delete',
-    },
-    'chat_new': {'zh_TW': '新對話', 'zh_CN': '新对话', 'en': 'New Chat'},
     'chat_placeholder': {
       'zh_TW': '想說什麼都可以。',
       'zh_CN': '想说什么都可以。',
@@ -161,7 +125,6 @@ class L {
       'zh_CN': '先去 API 设定里星标几个常用模型',
       'en': 'Star some models in API Settings first',
     },
-    'chat_title_edit': {'zh_TW': '對話標題', 'zh_CN': '对话标题', 'en': 'Chat Title'},
     'call_hold': {
       'zh_TW': '按住麥克風說話',
       'zh_CN': '按住麦克风说话',
@@ -174,11 +137,6 @@ class L {
     },
     'call_thinking': {'zh_TW': '思考中……', 'zh_CN': '思考中……', 'en': 'Thinking...'},
     'call_speaking': {'zh_TW': '說話中……', 'zh_CN': '说话中……', 'en': 'Speaking...'},
-    'call_continue': {
-      'zh_TW': '按住麥克風繼續',
-      'zh_CN': '按住麦克风继续',
-      'en': 'Hold mic to continue',
-    },
     'call_no_hear': {
       'zh_TW': '沒有聽到，再試一次',
       'zh_CN': '没有听到，再试一次',
@@ -221,53 +179,15 @@ class L {
     'call_unmute': {'zh_TW': '取消靜音', 'zh_CN': '取消静音', 'en': 'Unmute'},
     'call_muted': {'zh_TW': '已靜音', 'zh_CN': '已静音', 'en': 'Muted'},
     'call_mode_hold': {'zh_TW': '按住說話', 'zh_CN': '按住说话', 'en': 'Hold to talk'},
-    'call_mode_auto': {'zh_TW': '自動聆聽', 'zh_CN': '自动聆听', 'en': 'Auto listen'},
     'call_auto_hint': {
       'zh_TW': '說完停頓會自動發送',
       'zh_CN': '说完停顿会自动发送',
       'en': 'Auto-sends when you pause',
     },
-    'call_tap_interrupt': {
-      'zh_TW': '點頭像可打斷',
-      'zh_CN': '点头像可打断',
-      'en': 'Tap avatar to interrupt',
-    },
-    'settings_ringtone': {'zh_TW': '來電鈴聲', 'zh_CN': '来电铃声', 'en': 'Ringtone'},
-    'settings_header': {'zh_TW': '設定', 'zh_CN': '设定', 'en': 'Settings'},
-    'settings_memory': {
-      'zh_TW': '窗口摘要',
-      'zh_CN': '窗口摘要',
-      'en': 'Window Summary',
-    },
-    'settings_memory_on': {
-      'zh_TW': '啟用窗口摘要',
-      'zh_CN': '启用窗口摘要',
-      'en': 'Enable Window Summary',
-    },
-    'settings_memory_off_hint': {
-      'zh_TW': '關閉後不會壓縮長對話上下文',
-      'zh_CN': '关闭后不会压缩长对话上下文',
-      'en': 'Long chats will not be compressed when off',
-    },
     'settings_summary_model': {
       'zh_TW': '窗口摘要模型',
       'zh_CN': '窗口摘要模型',
       'en': 'Window summary model',
-    },
-    'settings_thinking': {
-      'zh_TW': '思考鏈',
-      'zh_CN': '思考链',
-      'en': 'Thinking Chain',
-    },
-    'settings_thinking_desc': {
-      'zh_TW': '讓 AI 展示思考過程',
-      'zh_CN': '让 AI 展示思考过程',
-      'en': 'Show AI thinking',
-    },
-    'settings_thinking_hint': {
-      'zh_TW': '回覆前用 <think> 標籤輸出內心思考',
-      'zh_CN': '回复前用 <think> 标签输出内心思考',
-      'en': 'Output thinking in <think> tags',
     },
     'settings_split': {'zh_TW': '多氣泡回覆', 'zh_CN': '多气泡回复', 'en': 'Split Reply'},
     'settings_split_desc': {
@@ -296,16 +216,6 @@ class L {
       'en':
           'On: text like a real messaging app, short casual bubbles. Off: only tells the model to split bubbles with blank lines',
     },
-    'settings_split_hint': {
-      'zh_TW': '開啟後建議關閉思考鏈',
-      'zh_CN': '开启后建议关闭思考链',
-      'en': 'Consider turning off Thinking Chain',
-    },
-    'settings_token_save': {
-      'zh_TW': '節省 Token',
-      'zh_CN': '节省 Token',
-      'en': 'Save Tokens',
-    },
     'settings_concise': {
       'zh_TW': '精簡對話',
       'zh_CN': '精简对话',
@@ -315,11 +225,6 @@ class L {
       'zh_TW': '簡單問題幾句話回應，不過度格式化',
       'zh_CN': '简单问题几句话回应，不过度格式化',
       'en': 'Short replies, minimal formatting',
-    },
-    'settings_concise_hint': {
-      'zh_TW': '風格引導，模型自行判斷長短',
-      'zh_CN': '风格引导，模型自行判断长短',
-      'en': 'Style hint, model decides length',
     },
     'settings_freeform': {
       'zh_TW': '自由發揮',
@@ -331,11 +236,6 @@ class L {
       'zh_CN': '建议模型回复不超过指定行数',
       'en': 'Suggest max reply lines',
     },
-    'settings_freeform_hint': {
-      'zh_TW': '軟建議，情境需要時仍可展開',
-      'zh_CN': '软建议，情境需要时仍可展开',
-      'en': 'Soft limit, expands when needed',
-    },
     'settings_freeform_lines': {
       'zh_TW': '建議行數',
       'zh_CN': '建议行数',
@@ -346,11 +246,6 @@ class L {
       'zh_TW': '回覆完成時輕震動',
       'zh_CN': '回复完成时轻震动',
       'en': 'Vibrate on reply',
-    },
-    'settings_cache': {
-      'zh_TW': '緩存命中',
-      'zh_CN': '缓存命中',
-      'en': 'Prompt Caching',
     },
     'settings_cache_title': {
       'zh_TW': '緩存命中',
@@ -368,105 +263,17 @@ class L {
       'en':
           'Claude-family models use available TTL; no 1h TTL means no close-window keep-alive',
     },
-    'settings_context_limit': {
-      'zh_TW': '上下文 token 上限',
-      'zh_CN': '上下文 token 上限',
-      'en': 'Context token limit',
-    },
     'settings_context_desc': {
       'zh_TW': '每次發送的上下文 token 上限',
       'zh_CN': '每次发送的上下文 token 上限',
       'en': 'Max context tokens per send',
     },
-    'settings_context_hint': {
-      'zh_TW': '0 = 不限制',
-      'zh_CN': '0 = 不限制',
-      'en': '0 = unlimited',
-    },
-    'settings_language': {'zh_TW': '界面語言', 'zh_CN': '界面语言', 'en': 'Language'},
-    'settings_qwen': {
-      'zh_TW': '通義千問 直連',
-      'zh_CN': '通义千问 直连',
-      'en': 'Qwen Direct',
-    },
-    'settings_sticker_model': {
-      'zh_TW': '分析表情包用的模型',
-      'zh_CN': '分析表情包用的模型',
-      'en': 'Sticker vision model',
-    },
-    'settings_observe': {
-      'zh_TW': '觀察記憶',
-      'zh_CN': '观察记忆',
-      'en': 'Observe Memory',
-    },
     'memory_title': {'zh_TW': '記憶', 'zh_CN': '记忆', 'en': 'Memory'},
-    'memory_long': {'zh_TW': '長期記憶', 'zh_CN': '长期记忆', 'en': 'Long-term'},
-    'memory_unfinished': {'zh_TW': '未完待續', 'zh_CN': '未完待续', 'en': 'Ongoing'},
-    'memory_all': {'zh_TW': '這些我都記得', 'zh_CN': '这些我都记得', 'en': 'I remember'},
-    'memory_recording': {'zh_TW': '正在記錄', 'zh_CN': '正在记录', 'en': 'Recording'},
-    'memory_archive': {'zh_TW': '積灰小盒子', 'zh_CN': '积灰小盒子', 'en': 'Archive'},
-    'memory_archive_hint': {
-      'zh_TW': '僅本地保存，不會注入對話',
-      'zh_CN': '仅本地保存，不会注入对话',
-      'en': 'Local only',
-    },
-    'memory_clear_all': {'zh_TW': '一鍵清空', 'zh_CN': '一键清空', 'en': 'Clear All'},
-    'memory_delete_confirm': {
-      'zh_TW': '永久刪除？不可恢復。',
-      'zh_CN': '永久删除？不可恢复。',
-      'en': 'Delete permanently?',
-    },
-    'memory_box_empty': {
-      'zh_TW': '小盒子是空的，挺好。',
-      'zh_CN': '小盒子是空的，挺好。',
-      'en': 'Archive is empty. Good.',
-    },
-    'memory_inject_title': {
-      'zh_TW': '記憶注入設定',
-      'zh_CN': '记忆注入设定',
-      'en': 'Memory Injection',
-    },
-    'memory_inject_hint': {
-      'zh_TW': '控制每次對話注入的記憶 token 數量',
-      'zh_CN': '控制每次对话注入的记忆 token 数量',
-      'en': 'Control tokens injected per chat',
-    },
-    'memory_scheme': {'zh_TW': '記憶方案', 'zh_CN': '记忆方案', 'en': 'Memory Mode'},
-    'memory_scheme_hint': {
-      'zh_TW': '摘要開關與模型選擇於 API 設定中調整',
-      'zh_CN': '摘要开关与模型选择于 API 设定中调整',
-      'en': 'Summary switch and model live in API Settings',
-    },
-    'memory_mode_daily': {'zh_TW': '日常', 'zh_CN': '日常', 'en': 'Daily'},
-    'memory_mode_plot': {'zh_TW': '劇情', 'zh_CN': '剧情', 'en': 'Plot'},
-    'memory_mode_custom': {'zh_TW': '自定義', 'zh_CN': '自定义', 'en': 'Custom'},
-    'memory_custom_prompt': {
-      'zh_TW': '自定義記憶 Prompt',
-      'zh_CN': '自定义记忆 Prompt',
-      'en': 'Custom Memory Prompt',
-    },
-    'memory_fullscreen_edit': {
-      'zh_TW': '全屏編輯',
-      'zh_CN': '全屏编辑',
-      'en': 'Fullscreen',
-    },
-    'memory_local_hint': {
-      'zh_TW': '僅本地保存，不會注入對話',
-      'zh_CN': '仅本地保存，不会注入对话',
-      'en': 'Local only, not injected',
-    },
-    'memory_save': {'zh_TW': '儲存', 'zh_CN': '储存', 'en': 'Save'},
     'sticker_empty': {
       'zh_TW': '還沒有表情包',
       'zh_CN': '还没有表情包',
       'en': 'No stickers yet',
     },
-    'sticker_title': {
-      'zh_TW': '表情包庫',
-      'zh_CN': '表情包库',
-      'en': 'Sticker Library',
-    },
-    'sticker_add': {'zh_TW': '新增表情包', 'zh_CN': '新增表情包', 'en': 'Add Sticker'},
     'sticker_line': {'zh_TW': '台詞', 'zh_CN': '台词', 'en': 'Line'},
     'sticker_scene': {'zh_TW': '場景', 'zh_CN': '场景', 'en': 'Scene'},
     'sticker_select_char': {
@@ -499,14 +306,7 @@ class L {
       'zh_CN': '给对话加点风味。\n点右上角，从相册挑。',
       'en': 'Add some flavor.\nTap + to pick from gallery.',
     },
-    'char_title': {'zh_TW': '人設卡', 'zh_CN': '人设卡', 'en': 'Character'},
     'char_name': {'zh_TW': '角色名稱', 'zh_CN': '角色名称', 'en': 'Name'},
-    'char_greeting': {'zh_TW': '開場白', 'zh_CN': '开场白', 'en': 'Greeting'},
-    'char_avatar': {'zh_TW': '頭像', 'zh_CN': '头像', 'en': 'Avatar'},
-    'char_save': {'zh_TW': '儲存角色', 'zh_CN': '储存角色', 'en': 'Save'},
-    'char_delete': {'zh_TW': '刪除角色', 'zh_CN': '删除角色', 'en': 'Delete'},
-    'char_list': {'zh_TW': '角色列表', 'zh_CN': '角色列表', 'en': 'Characters'},
-    'char_new': {'zh_TW': '新增角色', 'zh_CN': '新增角色', 'en': 'New Character'},
     'char_upload_hint': {
       'zh_TW': '點擊上傳角色圖片',
       'zh_CN': '点击上传角色图片',
@@ -523,8 +323,6 @@ class L {
       'zh_CN': '请输入角色名字',
       'en': 'Name required',
     },
-    'char_in_use': {'zh_TW': '交流中', 'zh_CN': '交流中', 'en': 'Talking'},
-    'char_online': {'zh_TW': '在線', 'zh_CN': '在线', 'en': 'Online'},
     'char_empty_hint': {
       'zh_TW': '這裡會放你心裡的每一個人。\n點右上角，寫第一張。',
       'zh_CN': '这里会放你心里的每一个人。\n点右上角，写第一张。',
@@ -561,14 +359,8 @@ class L {
       'en': 'Invalid share code',
     },
     'char_import_btn': {'zh_TW': '匯入', 'zh_CN': '导入', 'en': 'Import'},
-    'copied_clipboard': {
-      'zh_TW': '已複製到剪貼板',
-      'zh_CN': '已复制到剪贴板',
-      'en': 'Copied',
-    },
     'theme_title': {'zh_TW': '主題工坊', 'zh_CN': '主题工坊', 'en': 'Theme Studio'},
     'theme_preset': {'zh_TW': '預設主題', 'zh_CN': '预设主题', 'en': 'Presets'},
-    'theme_custom': {'zh_TW': '自定義微調', 'zh_CN': '自定义微调', 'en': 'Custom'},
     'theme_bubble_opacity': {
       'zh_TW': '氣泡透明度',
       'zh_CN': '气泡透明度',
@@ -579,15 +371,6 @@ class L {
       'zh_CN': '气泡圆角',
       'en': 'Bubble Radius',
     },
-    'theme_star': {'zh_TW': '星空背景', 'zh_CN': '星空背景', 'en': 'Starfield'},
-    'theme_font': {'zh_TW': '字體', 'zh_CN': '字体', 'en': 'Font'},
-    'theme_font_size': {'zh_TW': '字體大小', 'zh_CN': '字体大小', 'en': 'Font Size'},
-    'theme_pick_color': {
-      'zh_TW': '選一個底色',
-      'zh_CN': '选一个底色',
-      'en': 'Pick a color',
-    },
-    'theme_bubble': {'zh_TW': '氣泡', 'zh_CN': '气泡', 'en': 'Bubble'},
     'theme_send_button': {'zh_TW': '發送鍵', 'zh_CN': '发送键', 'en': 'Send button'},
     'theme_send_button_leaf': {
       'zh_TW': '楓葉',
@@ -636,12 +419,6 @@ class L {
       'zh_CN': '图片导入失败，请再试一次',
       'en': 'Could not import the image. Please try again.',
     },
-    'theme_starlight': {'zh_TW': '背景特效', 'zh_CN': '背景特效', 'en': 'Effects'},
-    'theme_star_particle': {
-      'zh_TW': '粒子特效',
-      'zh_CN': '粒子特效',
-      'en': 'Particle effects',
-    },
     'theme_advanced': {'zh_TW': '進階設定', 'zh_CN': '进阶设定', 'en': 'Advanced'},
     'theme_apply': {'zh_TW': '套用', 'zh_CN': '套用', 'en': 'Apply'},
     'theme_hex': {'zh_TW': '色號（HEX）', 'zh_CN': '色号（HEX）', 'en': 'HEX Code'},
@@ -649,9 +426,6 @@ class L {
     'theme_preview_hi': {'zh_TW': '你好呀', 'zh_CN': '你好呀', 'en': 'Hello~'},
     'theme_preview_reply': {'zh_TW': '嗯，在的', 'zh_CN': '嗯，在的', 'en': 'Mm, here'},
     'usage_header': {'zh_TW': '用量', 'zh_CN': '用量', 'en': 'Usage'},
-    'usage_title': {'zh_TW': '用量統計', 'zh_CN': '用量统计', 'en': 'Usage'},
-    'usage_today': {'zh_TW': '今日', 'zh_CN': '今日', 'en': 'Today'},
-    'usage_total': {'zh_TW': '累計', 'zh_CN': '累计', 'en': 'Total'},
     'usage_no_data': {
       'zh_TW': '聊了才有數據～',
       'zh_CN': '聊了才有数据～',
@@ -741,9 +515,6 @@ class L {
       'en': 'Enter your name...',
     },
     'first_time_skip': {'zh_TW': '先跳過', 'zh_CN': '先跳过', 'en': 'Skip'},
-    'sub_settings_title': {'zh_TW': '設定', 'zh_CN': '设定', 'en': 'Settings'},
-    'me_settings': {'zh_TW': '設置', 'zh_CN': '设置', 'en': 'Settings'},
-    'me_tap_edit': {'zh_TW': '點擊編輯', 'zh_CN': '点击编辑', 'en': 'Tap to edit'},
     'me_backup_title': {'zh_TW': '備份', 'zh_CN': '备份', 'en': 'Backup'},
     'me_backup_auto_title': {
       'zh_TW': 'App 內部復原備份',
@@ -774,16 +545,6 @@ class L {
       'zh_CN': '导入完成：{0}',
       'en': 'Imported: {0}',
     },
-    'backup_no_files': {
-      'zh_TW': '沒有找到備份文件',
-      'zh_CN': '没有找到备份文件',
-      'en': 'No backup files found',
-    },
-    'backup_select_file': {
-      'zh_TW': '選擇備份文件',
-      'zh_CN': '选择备份文件',
-      'en': 'Select backup file',
-    },
     'me_export_json': {
       'zh_TW': '保存完整備份',
       'zh_CN': '保存完整备份',
@@ -799,11 +560,6 @@ class L {
       'zh_CN': '分享完整备份',
       'en': 'Share full backup',
     },
-    'me_share_backup_sub': {
-      'zh_TW': '傳送到其他 App 或裝置',
-      'zh_CN': '发送到其他 App 或设备',
-      'en': 'Send to another app or device',
-    },
     'me_cleanup_exports': {
       'zh_TW': '清理舊版隱藏備份',
       'zh_CN': '清理旧版隐藏备份',
@@ -814,19 +570,7 @@ class L {
       'zh_CN': '{0} 份，共 {1}',
       'en': '{0} files, {1} total',
     },
-    'me_local_backup': {'zh_TW': '本地備份', 'zh_CN': '本地备份', 'en': 'Local Backup'},
-    'me_local_backup_sub': {
-      'zh_TW': '覆蓋保存',
-      'zh_CN': '覆盖保存',
-      'en': 'Overwrite save',
-    },
     'backup_exporting': {'zh_TW': '導出中…', 'zh_CN': '导出中…', 'en': 'Exporting…'},
-    'backup_saving': {'zh_TW': '備份中…', 'zh_CN': '备份中…', 'en': 'Saving…'},
-    'backup_export_done': {
-      'zh_TW': '已導出至 {0}',
-      'zh_CN': '已导出至 {0}',
-      'en': 'Exported to {0}',
-    },
     'backup_saved': {
       'zh_TW': '備份已保存到你選擇的位置。',
       'zh_CN': '备份已保存到你选择的位置。',
@@ -853,14 +597,11 @@ class L {
       'zh_CN': '已删除 {0} 份旧版隐藏备份，释放 {1}。',
       'en': 'Deleted {0} old hidden backups and freed {1}.',
     },
-    'backup_save_done': {'zh_TW': '已備份', 'zh_CN': '已备份', 'en': 'Backed up'},
     'backup_error': {
       'zh_TW': '備份失敗：{0}',
       'zh_CN': '备份失败：{0}',
       'en': 'Backup failed: {0}',
     },
-    'settings_font': {'zh_TW': '字體', 'zh_CN': '字体', 'en': 'Font'},
-    'history_title': {'zh_TW': '歷史對話', 'zh_CN': '历史对话', 'en': 'History'},
     'history_empty': {
       'zh_TW': '還沒有故事開始\n點擊TA的心跳開始你們的故事',
       'zh_CN': '还没有故事开始\n点击TA的心跳开始你们的故事',
@@ -871,12 +612,6 @@ class L {
       'zh_CN': '编辑标题',
       'en': 'Edit Title',
     },
-    'history_recall': {'zh_TW': '回憶', 'zh_CN': '回忆', 'en': 'Recall'},
-    'font_preview': {
-      'zh_TW': '永遠不要停止追尋 abcdef',
-      'zh_CN': '永远不要停止追寻 abcdef',
-      'en': 'Never stop exploring abcdef',
-    },
     'profile_title': {'zh_TW': '檔案', 'zh_CN': '档案', 'en': 'Profile'},
     'profile_name': {'zh_TW': '暱稱', 'zh_CN': '昵称', 'en': 'Nickname'},
     'profile_pronoun': {
@@ -886,18 +621,6 @@ class L {
     },
     'profile_bio': {'zh_TW': '自我介紹', 'zh_CN': '自我介绍', 'en': 'About me'},
     'tts_voice': {'zh_TW': '聲音', 'zh_CN': '声音', 'en': 'Voice'},
-    'tts_model': {'zh_TW': '模型', 'zh_CN': '模型', 'en': 'Model'},
-    'n_items': {'zh_TW': '{0} 條', 'zh_CN': '{0} 条', 'en': '{0}'},
-    'n_memories': {
-      'zh_TW': '{0} 條記憶',
-      'zh_CN': '{0} 条记忆',
-      'en': '{0} memories',
-    },
-    'n_archived': {
-      'zh_TW': '{0} 條歸檔',
-      'zh_CN': '{0} 条归档',
-      'en': '{0} archived',
-    },
     'n_period_total': {'zh_TW': '{0}累計', 'zh_CN': '{0}累计', 'en': '{0} Total'},
     'n_reqs_tokens': {
       'zh_TW': '{0} 次 · {1} tokens',
@@ -914,7 +637,6 @@ class L {
     'confirm_delete': {'zh_TW': '確認刪除', 'zh_CN': '确认删除', 'en': 'Delete'},
     'cancel': {'zh_TW': '取消', 'zh_CN': '取消', 'en': 'Cancel'},
     'save': {'zh_TW': '儲存', 'zh_CN': '储存', 'en': 'Save'},
-    'settings_save': {'zh_TW': '保存', 'zh_CN': '保存', 'en': 'Save'},
     'delete': {'zh_TW': '刪除', 'zh_CN': '删除', 'en': 'Delete'},
     'saved': {'zh_TW': '已儲存', 'zh_CN': '已储存', 'en': 'Saved'},
     'error': {'zh_TW': '出錯了', 'zh_CN': '出错了', 'en': 'Error'},
@@ -923,56 +645,16 @@ class L {
     'input_hint': {'zh_TW': '我在……', 'zh_CN': '我在……', 'en': 'I\'m here...'},
 
     // ── settings: API / model ──
-    'settings_fetch_models': {
-      'zh_TW': '獲取可用模型',
-      'zh_CN': '获取可用模型',
-      'en': 'Fetch Models',
-    },
     'settings_model_label': {'zh_TW': '模型', 'zh_CN': '模型', 'en': 'Model'},
-    'settings_model_hint_empty': {
-      'zh_TW': '輸入模型 ID（或先獲取列表）',
-      'zh_CN': '输入模型 ID（或先获取列表）',
-      'en': 'Enter model ID (or fetch list)',
-    },
-    'settings_model_hint_search': {
-      'zh_TW': '搜索模型……',
-      'zh_CN': '搜索模型……',
-      'en': 'Search models...',
-    },
-    'settings_model_error': {
-      'zh_TW': '無法獲取模型列表',
-      'zh_CN': '无法获取模型列表',
-      'en': 'Failed to fetch models',
-    },
-    'settings_model_error_no_key': {
-      'zh_TW': '請先輸入 OpenRouter API Key',
-      'zh_CN': '请先输入 OpenRouter API Key',
-      'en': 'Enter an OpenRouter API key first',
-    },
     'settings_model_error_fetch': {
       'zh_TW': '獲取模型列表失敗',
       'zh_CN': '获取模型列表失败',
       'en': 'Failed to fetch models',
     },
-    'settings_prompt_hint': {
-      'zh_TW': '在此輸入角色設定……',
-      'zh_CN': '在此输入角色设定……',
-      'en': 'Enter character prompt...',
-    },
     'settings_api_source': {
       'zh_TW': 'API 來源',
       'zh_CN': 'API 来源',
       'en': 'API Provider',
-    },
-    'settings_gemini_direct': {
-      'zh_TW': 'Gemini 直連',
-      'zh_CN': 'Gemini 直连',
-      'en': 'Gemini Direct',
-    },
-    'settings_deepseek_direct': {
-      'zh_TW': 'DeepSeek 直連',
-      'zh_CN': 'DeepSeek 直连',
-      'en': 'DeepSeek Direct',
     },
     'settings_context_title': {
       'zh_TW': '上下文發送限制',
@@ -985,43 +667,16 @@ class L {
       'en':
           '0 = unlimited. Lower values send less history, saves tokens but shorter memory',
     },
-    'settings_vibration_title': {
-      'zh_TW': '回覆震動',
-      'zh_CN': '回复震动',
-      'en': 'Reply Haptic',
-    },
-    'settings_sticker_vision_title': {
-      'zh_TW': '表情包 Vision 模型',
-      'zh_CN': '表情包 Vision 模型',
-      'en': 'Sticker Vision Model',
-    },
-    'settings_tts_title': {
-      'zh_TW': '語音 TTS',
-      'zh_CN': '语音 TTS',
-      'en': 'Voice TTS',
-    },
-    'settings_tts_openai_hint': {
-      'zh_TW': 'OpenAI API Key（TTS 用）',
-      'zh_CN': 'OpenAI API Key（TTS 用）',
-      'en': 'OpenAI API Key (for TTS)',
-    },
-    'settings_same_as_main': {
-      'zh_TW': '跟主模型一樣',
-      'zh_CN': '跟主模型一样',
-      'en': 'Same as main model',
-    },
 
     // ── call screen pronouns ──
     'call_pronoun_me': {'zh_TW': '我', 'zh_CN': '我', 'en': 'Me'},
     'call_pronoun_her': {'zh_TW': '她', 'zh_CN': '她', 'en': 'Her'},
-    'call_pronoun_him': {'zh_TW': '他', 'zh_CN': '他', 'en': 'Him'},
 
     // ── usage ──
     'usage_period_today': {'zh_TW': '今天', 'zh_CN': '今天', 'en': 'Today'},
     'usage_period_week': {'zh_TW': '本週', 'zh_CN': '本周', 'en': 'This Week'},
     'usage_period_month': {'zh_TW': '本月', 'zh_CN': '本月', 'en': 'This Month'},
     'usage_requests': {'zh_TW': '次請求', 'zh_CN': '次请求', 'en': 'requests'},
-    'usage_cache_hit': {'zh_TW': '緩存命中', 'zh_CN': '缓存命中', 'en': 'cache hits'},
 
     // ── character card ──
     'char_edit_title': {'zh_TW': '編輯', 'zh_CN': '编辑', 'en': 'Edit'},
@@ -1075,21 +730,9 @@ class L {
       'zh_CN': '{0}，我准备好了',
       'en': '{0}, I\'m ready',
     },
-    'char_gender_f': {'zh_TW': '女', 'zh_CN': '女', 'en': 'Female'},
-    'char_gender_m': {'zh_TW': '男', 'zh_CN': '男', 'en': 'Male'},
-    'char_gender_nb': {'zh_TW': '無性別', 'zh_CN': '无性别', 'en': 'Non-binary'},
-    'char_gender_other': {'zh_TW': '其他', 'zh_CN': '其他', 'en': 'Other'},
-    'char_relation_lover': {'zh_TW': '戀人', 'zh_CN': '恋人', 'en': 'Lover'},
-    'char_relation_friend': {'zh_TW': '朋友', 'zh_CN': '朋友', 'en': 'Friend'},
-    'char_relation_family': {'zh_TW': '家人', 'zh_CN': '家人', 'en': 'Family'},
-    'char_relation_partner': {'zh_TW': '夥伴', 'zh_CN': '伙伴', 'en': 'Partner'},
-    'char_relation_other': {'zh_TW': '其他', 'zh_CN': '其他', 'en': 'Other'},
     'char_colon': {'zh_TW': '：', 'zh_CN': '：', 'en': ': '},
 
     // ── theme workshop ──
-    'theme_opacity_label': {'zh_TW': '透明度', 'zh_CN': '透明度', 'en': 'Opacity'},
-    'theme_radius_label': {'zh_TW': '圓角', 'zh_CN': '圆角', 'en': 'Radius'},
-    'theme_density_label': {'zh_TW': '密度', 'zh_CN': '密度', 'en': 'Density'},
     'theme_bg1': {'zh_TW': '背景色 1', 'zh_CN': '背景色 1', 'en': 'Background 1'},
     'theme_bg2': {'zh_TW': '背景色 2', 'zh_CN': '背景色 2', 'en': 'Background 2'},
     'theme_bg3': {'zh_TW': '背景色 3', 'zh_CN': '背景色 3', 'en': 'Background 3'},
@@ -1119,91 +762,6 @@ class L {
     },
 
     // ── memory screen ──
-    'memory_total_budget': {
-      'zh_TW': '總預算 ≈ {0} tokens',
-      'zh_CN': '总预算 ≈ {0} tokens',
-      'en': 'Total budget ≈ {0} tokens',
-    },
-    'memory_archive_no_inject': {
-      'zh_TW': '積灰小盒子不會注入，僅本地查看',
-      'zh_CN': '积灰小盒子不会注入，仅本地查看',
-      'en': 'Archive is local only, not injected',
-    },
-    'memory_mode_daily_desc': {
-      'zh_TW': '適合陪伴聊天、關係養成。記錄情緒轉折、偏好習慣、約定承諾。',
-      'zh_CN': '适合陪伴聊天、关系养成。记录情绪转折、偏好习惯、约定承诺。',
-      'en':
-          'For companionship chats. Tracks emotional shifts, preferences, promises.',
-    },
-    'memory_mode_plot_desc': {
-      'zh_TW': '適合世界觀 RP、長篇敘事。追蹤伏筆、角色弧光、不可逆事件。',
-      'zh_CN': '适合世界观 RP、长篇叙事。追踪伏笔、角色弧光、不可逆事件。',
-      'en':
-          'For worldbuilding RP & long narratives. Tracks foreshadowing, character arcs, irreversible events.',
-    },
-    'memory_mode_custom_desc': {
-      'zh_TW': '完全由你定義記憶規則。適合嫌 token 太長或有特殊需求的用戶。',
-      'zh_CN': '完全由你定义记忆规则。适合嫌 token 太长或有特殊需求的用户。',
-      'en':
-          'Fully custom memory rules. For users who want precise token control.',
-    },
-    'memory_mode_daily_token': {
-      'zh_TW': '≈ 800 tokens/次',
-      'zh_CN': '≈ 800 tokens/次',
-      'en': '≈ 800 tokens/call',
-    },
-    'memory_mode_plot_token': {
-      'zh_TW': '≈ 1800 tokens/次',
-      'zh_CN': '≈ 1800 tokens/次',
-      'en': '≈ 1800 tokens/call',
-    },
-    'memory_mode_custom_token': {
-      'zh_TW': '取決於你的 prompt',
-      'zh_CN': '取决于你的 prompt',
-      'en': 'Depends on your prompt',
-    },
-    'memory_long_empty': {
-      'zh_TW': '聊久了自然會記住。',
-      'zh_CN': '聊久了自然会记住。',
-      'en': 'Chat more and memories will form.',
-    },
-    'memory_unfinished_empty': {
-      'zh_TW': '沒有未完成的事。',
-      'zh_CN': '没有未完成的事。',
-      'en': 'Nothing pending.',
-    },
-    'memory_all_empty': {
-      'zh_TW': '還沒有累積。',
-      'zh_CN': '还没有累积。',
-      'en': 'Nothing yet.',
-    },
-    'memory_observe_empty': {
-      'zh_TW': '安靜地觀察中。',
-      'zh_CN': '安静地观察中。',
-      'en': 'Quietly observing.',
-    },
-    'memory_observe_title': {'zh_TW': '觀察區', 'zh_CN': '观察区', 'en': 'Observing'},
-    'memory_confirm_delete_section': {
-      'zh_TW': '確定要刪除「{0}」中的所有記憶嗎？\n此操作不可恢復。',
-      'zh_CN': '确定要删除「{0}」中的所有记忆吗？\n此操作不可恢复。',
-      'en': 'Delete all memories in "{0}"?\nThis cannot be undone.',
-    },
-    'memory_confirm_delete_one': {
-      'zh_TW': '確定要刪除這條長期記憶嗎？\n刪除後會移到積灰小盒子。',
-      'zh_CN': '确定要删除这条长期记忆吗？\n删除后会移到积灰小盒子。',
-      'en': 'Delete this memory?\nIt will be moved to archive.',
-    },
-    'memory_confirm_clear_archive': {
-      'zh_TW': '確定要清空所有歸檔記憶嗎？\n此操作不可恢復。',
-      'zh_CN': '确定要清空所有归档记忆吗？\n此操作不可恢复。',
-      'en': 'Clear all archived memories?\nThis cannot be undone.',
-    },
-    'memory_empty_default': {'zh_TW': '空的', 'zh_CN': '空的', 'en': 'Empty'},
-    'memory_confirm_delete_perm': {
-      'zh_TW': '永久刪除？不可恢復。',
-      'zh_CN': '永久删除？不可恢复。',
-      'en': 'Delete permanently? Cannot be undone.',
-    },
 
     // ── sticker tags ──
     'tag_開心': {'zh_TW': '開心', 'zh_CN': '开心', 'en': 'Happy'},
@@ -1418,16 +976,5 @@ class L {
     },
 
     // ── home ──
-    'note_hint': {
-      'zh_TW': '留一句話，下次打開就看得到。',
-      'zh_CN': '留一句话，下次打开就看得到。',
-      'en': 'Leave a note for next time.',
-    },
-    'note_write_hint': {
-      'zh_TW': '寫點什麼……',
-      'zh_CN': '写点什么……',
-      'en': 'Write something...',
-    },
-    'history_label': {'zh_TW': '歷史', 'zh_CN': '历史', 'en': 'History'},
   };
 }

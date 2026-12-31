@@ -59,13 +59,6 @@ class CallAudio {
       rethrow;
     }
   }
-
-  static Future<void> deinit() async {
-    if (_initFuture == null) return;
-    _initFuture = null;
-    SoLoud.instance.deinit();
-    await CallAudioRouteService.resetAudioSession();
-  }
 }
 
 /// 播放中音頻的實時振幅（0.0-1.0），供聲波動畫使用

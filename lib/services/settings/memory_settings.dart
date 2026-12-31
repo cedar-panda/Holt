@@ -6,13 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 記憶系統設定（窗口摘要、模型寫入記憶、Token 預算、Prompt Caching）
 class MemorySettings {
   // ═══ 摘要 ═══
-  static const String _keySummarySource = 'summary_source';
   static const String _keySummaryModel = 'summary_model';
   static const String _keySummarySelection = 'summary_model_selection_v1';
   static const String _keyEmbeddingSelection =
       'memory_embedding_model_selection_v1';
   static const String _keyMemoryMode = 'memory_mode';
-  static const String _keyCustomMemoryPrompt = 'custom_memory_prompt';
   static const String _keyRpSummaryMaxChars = 'rp_summary_max_chars_v1';
   static const String _keyRpSummaryAutoMaxChars =
       'rp_summary_auto_max_chars_v1';
@@ -31,16 +29,6 @@ class MemorySettings {
 
   static const String defaultSummaryProvider = 'gemini';
   static const String defaultSummaryModel = 'gemini-3-flash';
-
-  static Future<void> saveSummarySource(String source) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_keySummarySource, source);
-  }
-
-  static Future<String> getSummarySource() async {
-    final p = await SharedPreferences.getInstance();
-    return p.getString(_keySummarySource) ?? 'api';
-  }
 
   static Future<void> saveSummaryModel(String v) async {
     final p = await SharedPreferences.getInstance();
@@ -134,26 +122,10 @@ class MemorySettings {
     return selection ?? (provider: '', model: '');
   }
 
-  /// 記憶方案：daily / story / custom
-  static Future<void> saveMemoryMode(String v) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_keyMemoryMode, v);
-  }
-
+  /// 記憶方案：daily / story / custom。入口已移除，只讀舊設定。
   static Future<String> getMemoryMode() async {
     final p = await SharedPreferences.getInstance();
     return p.getString(_keyMemoryMode) ?? 'custom';
-  }
-
-  /// 自定義記憶 prompt
-  static Future<void> saveCustomMemoryPrompt(String v) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_keyCustomMemoryPrompt, v);
-  }
-
-  static Future<String> getCustomMemoryPrompt() async {
-    final p = await SharedPreferences.getInstance();
-    return p.getString(_keyCustomMemoryPrompt) ?? '';
   }
 
   static Future<void> saveRpSummaryMaxChars(int value) async {
@@ -270,7 +242,6 @@ class MemorySettings {
 
   // ═══ 上下文發送限制（現行 UI 以消息條數控制）═══
   // 舊 Token 欄位保留供既有資料與相容路徑讀取；側邊欄只寫入條數欄位。
-  static const String _keyContextTokenLimit = 'context_token_limit';
   static const String _keyContextLimitEnabled = 'context_limit_enabled';
   static const String _keyContextMessageLimit = 'context_message_limit_v1';
   static const String _keyContextSummaryTriggerMessages =
@@ -282,17 +253,6 @@ class MemorySettings {
   static const int defaultCacheSummaryTriggerMessages = 18;
   static const int minContextMessageLimit = 4;
   static const int maxContextMessageLimit = 200;
-
-  static Future<void> saveContextTokenLimit(int v) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setInt(_keyContextTokenLimit, v.clamp(1000, 200000));
-  }
-
-  static Future<int> getContextTokenLimit() async {
-    final p = await SharedPreferences.getInstance();
-    final v = p.getInt(_keyContextTokenLimit) ?? 5000;
-    return v < 1000 ? 5000 : v;
-  }
 
   static Future<void> saveContextMessageLimit(int value) async {
     final p = await SharedPreferences.getInstance();
@@ -411,41 +371,6 @@ class MemorySettings {
     return p.getInt(_keySpiderWebBudget) ?? 1000;
   }
 
-  static Future<void> saveSpiderWebBudgetTotal(int v) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setInt(_keySpiderWebBudget, v);
-  }
-
-  // ═══ 舊方法保留（向後相容，新代碼不再調用）═══
-  static Future<int> getMemBudgetPermanent() async {
-    final p = await SharedPreferences.getInstance();
-    return p.getInt(_keyMemBudgetPermanent) ?? 1000;
-  }
-
-  static Future<void> saveMemBudgetPermanent(int v) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setInt(_keyMemBudgetPermanent, v);
-  }
-
-  static Future<int> getMemBudgetActive() async {
-    final p = await SharedPreferences.getInstance();
-    return p.getInt(_keyMemBudgetActive) ?? 900;
-  }
-
-  static Future<int> getMemBudgetUnfinished() async {
-    final p = await SharedPreferences.getInstance();
-    return p.getInt(_keyMemBudgetUnfinished) ?? 300;
-  }
-
-  static Future<int> getMemBudgetObserving() async {
-    final p = await SharedPreferences.getInstance();
-    return p.getInt(_keyMemBudgetObserving) ?? 300;
-  }
-
-  static Future<bool> getMemEnableActive() async => true;
-  static Future<bool> getMemEnableUnfinished() async => true;
-  static Future<bool> getMemEnableObserving() async => true;
-
   // ═══ AI 拆分回覆 ═══
   static const String _keySplitReply = 'split_reply_enabled';
   static const String _keySplitReplyNatural = 'split_reply_natural_enabled';
@@ -469,20 +394,6 @@ class MemorySettings {
   static const String _keySelfNotesInjectionLimit =
       'self_notes_injection_limit_v1';
   static const String _keyTimelinePromptMode = 'timeline_prompt_mode';
-
-  static Future<void> saveMemorySummarize(bool v) async {
-    await saveWindowSummaryEnabled(v);
-  }
-
-  static Future<bool> getMemorySummarize() async {
-    return getWindowSummaryEnabled();
-  }
-
-  static Future<void> saveWindowSummaryEnabled(bool v) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setBool(_keyMemorySummarize, v);
-    await p.setBool(_keyCacheWindowSummary, v);
-  }
 
   static Future<bool> getWindowSummaryEnabled() async {
     final p = await SharedPreferences.getInstance();
@@ -537,8 +448,6 @@ class MemorySettings {
 
   // Compatibility aliases for callers and stored settings created before the
   // cache-specific summary exposed the same trigger control.
-  static Future<void> saveContextWindowSummaryTriggerTokens(int v) =>
-      saveWindowSummaryTriggerTokens(v);
 
   static Future<int> getContextWindowSummaryTriggerTokens() =>
       getWindowSummaryTriggerTokens();
@@ -771,17 +680,6 @@ class MemorySettings {
     final p = await SharedPreferences.getInstance();
     final v = p.getInt(_keyDreamCurationThreshold) ?? defaultDreamThreshold;
     return v.clamp(minDreamThreshold, maxDreamThreshold);
-  }
-
-  /// 上次做夢整理時的 active 記憶總數。用於判斷是否累積到門檻。
-  static Future<void> saveDreamCurationLastCount(int v) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setInt(_keyDreamCurationLastCount, v);
-  }
-
-  static Future<int> getDreamCurationLastCount() async {
-    final p = await SharedPreferences.getInstance();
-    return p.getInt(_keyDreamCurationLastCount) ?? 0;
   }
 
   static String _dreamScopeCountKey({

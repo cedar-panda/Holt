@@ -850,28 +850,6 @@ class UserPersonaService {
     });
   }
 
-  static Future<void> unbindCompanionForPersona({
-    required String personaId,
-    required ContextMode contextMode,
-    String continuityId = 'main',
-  }) async {
-    final db = await DatabaseHelper.database;
-    await db.delete(
-      'character_persona_bindings',
-      where: 'user_persona_id = ?',
-      whereArgs: <Object?>[personaId.trim()],
-    );
-    await db.update(
-      'user_personas',
-      <String, Object?>{
-        'red_line_character_id': '',
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      where: 'id = ?',
-      whereArgs: <Object?>[personaId.trim()],
-    );
-  }
-
   static Future<String?> companionIdForPersona({
     required String personaId,
     required ContextMode contextMode,
@@ -922,39 +900,6 @@ class UserPersonaService {
       where: 'id = ?',
       whereArgs: <Object?>[normalizedPersona],
     );
-  }
-
-  static Future<void> unbindPersona({
-    required String characterId,
-    required ContextMode contextMode,
-    String continuityId = 'main',
-  }) async {
-    final db = await DatabaseHelper.database;
-    final charId = characterId.trim();
-    await db.transaction((txn) async {
-      final rows = await txn.query(
-        'character_persona_bindings',
-        columns: const <String>['user_persona_id'],
-        where: 'character_id = ?',
-        whereArgs: <Object?>[charId],
-      );
-      await txn.delete(
-        'character_persona_bindings',
-        where: 'character_id = ?',
-        whereArgs: <Object?>[charId],
-      );
-      for (final row in rows) {
-        await txn.update(
-          'user_personas',
-          <String, Object?>{
-            'red_line_character_id': '',
-            'updated_at': DateTime.now().toIso8601String(),
-          },
-          where: 'id = ? AND red_line_character_id = ?',
-          whereArgs: <Object?>[row['user_persona_id'], charId],
-        );
-      }
-    });
   }
 
   static Future<String?> boundPersonaId({

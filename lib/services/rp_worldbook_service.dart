@@ -8,7 +8,6 @@ import 'package:uuid/uuid.dart';
 
 import '../memory/database.dart';
 import 'api_adapter.dart';
-import 'local_ai_service.dart';
 import 'recall_text_matcher.dart';
 import 'rp_worldbook_prompt.dart';
 import 'settings/api_settings.dart';
@@ -969,16 +968,6 @@ class RpWorldbookService {
     required String systemPrompt,
     required String userMessage,
   }) async {
-    final source = await MemorySettings.getSummarySource();
-    if (source == 'local' && LocalAiService.isReady) {
-      return LocalAiService().sendMessage(
-        messages: <Map<String, String>>[
-          <String, String>{'role': 'user', 'content': userMessage},
-        ],
-        model: 'local',
-        systemPrompt: systemPrompt,
-      );
-    }
     var model = await MemorySettings.getSummaryModel();
     if (model.isEmpty) model = await ApiSettings.getModel();
     final provider = await ApiSettings.resolveSummaryModelProvider(model);

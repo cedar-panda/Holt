@@ -16,8 +16,6 @@ class DeepInfraService extends OpenAICompatibleService {
       'https://api.deepinfra.com/v1/openai/chat/completions';
   static const String modelsUrl = 'https://api.deepinfra.com/v1/openai/models';
   static const String catalogueUrl = 'https://api.deepinfra.com/models/list';
-  static const String embeddingsUrl =
-      'https://api.deepinfra.com/v1/openai/embeddings';
   static const String defaultModel = 'Qwen/Qwen3.8-Flash';
 
   DeepInfraService({

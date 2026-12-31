@@ -29,9 +29,6 @@ class TtsService {
   /// 當前正在播放的訊息 ID（用來讓特定氣泡高亮）
   static final ValueNotifier<String?> playingMessageId = ValueNotifier(null);
 
-  // 向下相容
-  static final ValueNotifier<bool> playingNotifier = _PlayingProxy();
-
   static bool get isPlaying => stateNotifier.value == TtsState.playing;
   static bool get isConnecting => stateNotifier.value == TtsState.connecting;
 
@@ -597,15 +594,4 @@ class TtsService {
     'nova',
     'shimmer',
   ];
-}
-
-/// 向下相容：讓 `playingNotifier.value` 回傳 bool
-/// call_screen 用 `TtsService.playingNotifier.addListener` 監聽結束
-class _PlayingProxy extends ValueNotifier<bool> {
-  _PlayingProxy() : super(false) {
-    TtsService.stateNotifier.addListener(_sync);
-  }
-  void _sync() {
-    value = TtsService.stateNotifier.value == TtsState.playing;
-  }
 }

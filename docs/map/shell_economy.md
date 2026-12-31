@@ -11,7 +11,7 @@
 - 結婚狀態與日期由 `MarriageService` 的 SharedPreferences key 保存。
 
 ## 誰寫入（檔案：函式）
-- 商品／背包：`lib/services/shop_service.dart:ShopService.addShopItem`、`updateShopItem`、`deleteShopItem`、`buyItem`、`grantToBackpack`、`removeOne`
+- 商品／背包：`lib/services/shop_service.dart:ShopService.addShopItem`、`updateShopItem`、`deleteShopItem`、`buyItem`、`removeOne`
 - 贈送預約：`reserveShopGift`、`reserveBackpackGift`、`deliverPendingGift`
 - 轉帳：`lib/services/transfer_service.dart:TransferService.acceptTransfer`、`declineTransfer`
 - 刮刮卡／錢包：`lib/services/scratch_service.dart:ScratchService.applyWalletOperation`、`claimScratch`、`earn`、`spend`

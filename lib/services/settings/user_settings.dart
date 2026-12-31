@@ -104,7 +104,6 @@ class UserSettings {
   static const String _keyLegacyUserName = 'user_name';
   static const String _keyLegacyUserAvatarPath = 'user_avatar_path';
   static const String _keyLegacyUserBio = 'user_bio';
-  static const String _keyUserGender = 'user_gender';
 
   static Future<void> _saveWithLegacy(
     String key,
@@ -327,16 +326,6 @@ class UserSettings {
     return p.getString(_keyUserPronouns) ?? '';
   }
 
-  static Future<void> saveUserGender(String v) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_keyUserGender, v);
-  }
-
-  static Future<String> getUserGender() async {
-    final p = await SharedPreferences.getInstance();
-    return p.getString(_keyUserGender) ?? '';
-  }
-
   // ═══ 角色設定 ═══
   static const String _keyCharacterName = 'character_name';
   static const String _keyAvatarPath = 'avatar_path';
@@ -435,33 +424,10 @@ class UserSettings {
   }
 
   // ═══ 雜項 ═══
-  static const String _keySendStyle = 'send_style';
-  static const String _keyLocalModelPath = 'local_model_path';
   static const String _keyEnableVibration = 'enable_vibration';
   static const String _keyStickerVisionModel = 'sticker_vision_model';
   static const String _keyStickerVisionProvider = 'sticker_vision_provider_v1';
   static const String _keyShowChatAvatar = 'show_chat_avatar';
-
-  static Future<void> saveSendStyle(String style) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_keySendStyle, style);
-  }
-
-  static Future<String> getSendStyle() async {
-    final p = await SharedPreferences.getInstance();
-    return p.getString(_keySendStyle) ?? 'leaf';
-  }
-
-  static Future<void> saveLocalModelPath(String path) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_keyLocalModelPath, path);
-  }
-
-  static Future<String> getLocalModelPath() async {
-    final p = await SharedPreferences.getInstance();
-    return p.getString(_keyLocalModelPath) ??
-        '/sdcard/Download/gemma-4-E2B-Q4_K_M.gguf';
-  }
 
   static Future<void> saveEnableVibration(bool v) async {
     final p = await SharedPreferences.getInstance();
@@ -471,11 +437,6 @@ class UserSettings {
   static Future<bool> getEnableVibration() async {
     final p = await SharedPreferences.getInstance();
     return p.getBool(_keyEnableVibration) ?? true;
-  }
-
-  static Future<void> saveStickerVisionModel(String v) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_keyStickerVisionModel, v);
   }
 
   static Future<String> getStickerVisionModel() async {

@@ -302,10 +302,6 @@ class SpiderWebCore {
     return processed;
   }
 
-  /// 取出並消耗指定窗口的強行回想關鍵字。
-  static String? takePendingForceRecall(String windowId) =>
-      _pendingForceRecallByWindow.remove(windowId);
-
   /// 只讀查看；組 prompt 時不得先消費，否則請求失敗會永久丟失回想。
   static String? peekPendingForceRecall(String windowId) =>
       _pendingForceRecallByWindow[windowId];
@@ -322,63 +318,5 @@ class SpiderWebCore {
 
   static void releaseWindow(String windowId) {
     _pendingForceRecallByWindow.remove(windowId);
-  }
-
-  /// memo_merge 連線遷移：舊條們的邊全部重指到合併後的新條。
-  /// 不遷移的話每次合併都在剪網——整理越勤網越碎。
-  /// 舊邊清除（舊條已被合併取代，不會恢復）；oldIds 彼此間的內部邊
-  /// 與會形成自環的邊直接丟棄。
-  static Future<void> remapLinksAfterMerge(
-    List<int> oldIds,
-    int newId, {
-    String characterId = 'default',
-  }) async {
-    if (oldIds.isEmpty) return;
-    final db = await DatabaseHelper.database;
-    final ph = List.filled(oldIds.length, '?').join(',');
-    final edges = await db.rawQuery(
-      'SELECT * FROM spider_web_links '
-      'WHERE character_id = ? AND '
-      '(memory_id_1 IN ($ph) OR memory_id_2 IN ($ph))',
-      [characterId, ...oldIds, ...oldIds],
-    );
-    final oldSet = oldIds.toSet();
-    final batch = db.batch();
-    for (final e in edges) {
-      final status = switch (e['status']?.toString()) {
-        'rejected' => 'rejected',
-        'suggested' => 'suggested',
-        _ => 'confirmed',
-      };
-      final a = e['memory_id_1'] as int;
-      final b = e['memory_id_2'] as int;
-      // 另一端：不在舊集合裡的那個；兩端都是舊條 = 內部邊，丟
-      final other = oldSet.contains(a) ? b : a;
-      if (oldSet.contains(other) || other == newId) continue;
-      batch.rawInsert(
-        'INSERT OR IGNORE INTO spider_web_links '
-        '(character_id, memory_id_1, memory_id_2, created_at, relation_type, '
-        'strength, status, source, reason, updated_at) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [
-          characterId,
-          min(newId, other),
-          max(newId, other),
-          DateTime.now().toIso8601String(),
-          e['relation_type']?.toString() ?? 'related',
-          (e['strength'] as num?)?.toDouble() ?? 1.0,
-          status,
-          'merge_remap',
-          e['reason']?.toString() ?? '',
-          DateTime.now().toIso8601String(),
-        ],
-      );
-    }
-    batch.rawDelete(
-      'DELETE FROM spider_web_links WHERE character_id = ? AND '
-      '(memory_id_1 IN ($ph) OR memory_id_2 IN ($ph))',
-      [characterId, ...oldIds, ...oldIds],
-    );
-    await batch.commit(noResult: true);
   }
 }

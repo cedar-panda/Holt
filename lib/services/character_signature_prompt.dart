@@ -4,7 +4,6 @@ import 'locale_strings.dart';
 abstract final class CharacterSignaturePrompt {
   static const int maxCharacters = 64;
   static const int maxLines = 4;
-  static const int compactMaxCharacters = 24;
 
   static String generationSystemPrompt() => L.pick(
     en: '''You write the current social-media signature for the supplied character.
