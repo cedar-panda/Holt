@@ -399,6 +399,12 @@ class _AgeEligibilityScreenState extends State<AgeEligibilityScreen> {
     Text(
       _eligibility == AgeEligibility.adult
           ? L.pick(en: 'Confirm eligibility', zhTW: '使用資格確認', zhCN: '使用资格确认')
+          : _returningUser
+          ? L.pick(
+              en: 'Hello! So glad to see you again!',
+              zhTW: '你好！很高興又見到你！',
+              zhCN: '你好！很高兴又见到你！',
+            )
           : L.pick(
               en: 'Hello! So glad you came to try Holt!',
               zhTW: '你好！很高興你來嘗試 Holt！',
@@ -420,8 +426,8 @@ class _AgeEligibilityScreenState extends State<AgeEligibilityScreen> {
       Text(
         L.pick(
           en: 'Before we start, please fill in your age~\nHolt does not record your age. It is currently for adults only ( *｀ω´)',
-          zhTW: '在這之前需要補充一下你的年齡～\nHolt 不會記錄你的年齡，當前只為成年人提供服務 ( *｀ω´)',
-          zhCN: '在这之前需要补充一下你的年龄～\nHolt 不会记录你的年龄，当前只为成年人提供服务 ( *｀ω´)',
+          zhTW: '在這之前需要補充一下你的年齡～\nHolt 不會記錄你的年齡，目前只給成年人使用 ( *｀ω´)',
+          zhCN: '在这之前需要补充一下你的年龄～\nHolt 不会记录你的年龄，目前只给成年人使用 ( *｀ω´)',
         ),
         style: YanciTheme.bodyText,
       ),
