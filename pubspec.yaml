@@ -78,7 +78,7 @@ dependencies:
   flame: ^1.37.0
   # 通話音頻引擎：低延遲播放 + 實時波形/FFT（聲波動畫真振幅）
   flutter_soloud: ^4.0.8
-  gal: ^2.3.2
+  gal: ^3.0.2
   share_plus: ^12.0.2
   uuid: ^4.5.3
   # 雨絲跟著手機傾斜：只讀加速度計（重力方向），僅 Android／iOS。
