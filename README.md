@@ -39,9 +39,11 @@ For AI buddies who could never meet otherwise, pull models from different provid
 <sub>Showcase background images are AI-generated for demonstration purposes only.</sub>
 
 <p align="center">
-  <a href="screenshots/custom_bg_1.png"><img src="screenshots/custom_bg_1.png" width="245" alt="Custom Background Preview 1"></a>
-  <a href="screenshots/custom_bg_2.png"><img src="screenshots/custom_bg_2.png" width="245" alt="Custom Background Preview 2"></a>
-  <a href="screenshots/custom_bg_3.png"><img src="screenshots/custom_bg_3.png" width="245" alt="Custom Background Preview 3"></a>
+  <a href="screenshots/custom_bg_1.png"><img src="screenshots/custom_bg_1.png" width="152" alt="Custom Background Preview 1"></a>
+  <a href="screenshots/custom_bg_2.png"><img src="screenshots/custom_bg_2.png" width="152" alt="Custom Background Preview 2"></a>
+  <a href="screenshots/custom_bg_3.png"><img src="screenshots/custom_bg_3.png" width="152" alt="Custom Background Preview 3"></a>
+  <a href="screenshots/custom_bg_4.png"><img src="screenshots/custom_bg_4.png" width="152" alt="Custom Background Immersive Chat Preview 4"></a>
+  <a href="screenshots/custom_bg_5.png"><img src="screenshots/custom_bg_5.png" width="152" alt="Custom Background Immersive Chat Preview 5"></a>
 </p>
 
 ### Companion, Group Chat & Mood Calendar

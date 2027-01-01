@@ -39,9 +39,11 @@ Holt 是一款「自己接 API」的 AI 聊天 / RP App——**你的對話、�
 <sub>展示背景圖片均為 AI 生成，僅作自訂背景效果示範。</sub>
 
 <p align="center">
-  <a href="screenshots/custom_bg_1.png"><img src="screenshots/custom_bg_1.png" width="245" alt="自定義背景預覽 1"></a>
-  <a href="screenshots/custom_bg_2.png"><img src="screenshots/custom_bg_2.png" width="245" alt="自定義背景預覽 2"></a>
-  <a href="screenshots/custom_bg_3.png"><img src="screenshots/custom_bg_3.png" width="245" alt="自定義背景預覽 3"></a>
+  <a href="screenshots/custom_bg_1.png"><img src="screenshots/custom_bg_1.png" width="152" alt="自定義背景預覽 1"></a>
+  <a href="screenshots/custom_bg_2.png"><img src="screenshots/custom_bg_2.png" width="152" alt="自定義背景預覽 2"></a>
+  <a href="screenshots/custom_bg_3.png"><img src="screenshots/custom_bg_3.png" width="152" alt="自定義背景預覽 3"></a>
+  <a href="screenshots/custom_bg_4.png"><img src="screenshots/custom_bg_4.png" width="152" alt="自定義背景平鋪對話預覽 4"></a>
+  <a href="screenshots/custom_bg_5.png"><img src="screenshots/custom_bg_5.png" width="152" alt="自定義背景平鋪對話預覽 5"></a>
 </p>
 
 ### 日常陪伴、多模型群聊與心情日曆
